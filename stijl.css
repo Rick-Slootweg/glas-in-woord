@@ -322,3 +322,34 @@ legend{font-size:calc(1.75rem*var(--maat3));line-height:1.1}
 .lesbalk{padding-top:max(10px,env(safe-area-inset-top))}main:first-child{padding-top:max(16px,env(safe-area-inset-top))}.vandaag:first-child{padding-top:max(20px,env(safe-area-inset-top))}
 /* naam op het welkomstscherm */
 .welkom .merk{margin:0 0 14px;text-align:center;font-size:1rem;line-height:1.3}.welkom .merk b{display:block;font-size:1.35rem}@media(max-height:700px){.welkom .merk{margin-bottom:8px}}
+/* ronde 4 */
+.mini.mat svg{filter:blur(5px);transform:scale(1.15)}
+.metpaar .dubbel{display:none}
+.anders{margin-top:4px}.anders>summary{min-height:52px;font-size:calc(1.125rem*var(--maat3))}.anders .lessen{margin-top:4px}
+.onder.plak.wacht .knop{background:var(--vlak);color:var(--ink);box-shadow:inset 0 0 0 2px var(--rand)}
+.opond{margin:4px 0 8px}
+.opmerkingen .stil{display:block;font-size:calc(1rem*var(--maat3))}
+nav{padding-inline:max(8px,calc(50% - 252px))}
+/* op een breed scherm staat het glas naast de tekst */
+@media(min-width:900px){
+#app:has(>main.vandaag:not(.denken,.alles)),#app:has(>main.onderwerpen),#app:has(>main.boeken),#app:has(>main.ontdek){max-width:980px}
+main.vandaag:not(.denken,.alles){display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);grid-template-rows:repeat(30,auto) 1fr;column-gap:64px;align-content:start;padding-top:40px}
+main.vandaag:not(.denken,.alles)>*{grid-column:2}
+main.vandaag:not(.denken,.alles)>.raamvlak,main.vandaag:not(.denken,.alles)>.venster.af{grid-column:1;grid-row:2/span 30;align-self:start;width:100%;max-width:380px;margin:0}
+main.vandaag:not(.denken,.alles)>.venster.af{max-width:230px;justify-self:center}
+main.vandaag>.melding,main.vandaag>.terug{grid-column:1/-1!important}
+.onderwerpen .ondraster{grid-template-columns:repeat(5,1fr)}.boeken .ondraster{grid-template-columns:repeat(4,1fr)}
+.boeken .delen{display:grid;grid-template-columns:1fr 1fr;column-gap:40px}
+.paden{grid-template-columns:repeat(3,1fr)}.paden button,.paden.ruim button{grid-template-columns:1fr;grid-template-rows:190px 1fr}.tekst3{justify-content:flex-start;padding:18px}
+}
+
+/* waar je bent in het verhaal */
+.lijnstand{margin:0 0 20px}.lijnstand p{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;font-size:calc(1rem*var(--maat2))}.lijnstand span{color:var(--ink2)}
+.lijnstand>div{display:flex;gap:7px;margin-top:8px}.lijnstand i{display:flex;gap:2px}.lijnstand u{flex:1;height:8px;border-radius:2px;border:1.5px solid var(--rand);text-decoration:none}.lijnstand u.eerder{background:var(--rand)}.lijnstand u.nu{background:var(--knop);border-color:var(--knop);height:14px;margin-top:-3px}
+.vandaag .morgen+.lijnstand{margin:18px 0 0}
+.vooraf h2+p,.vooraf p+p{margin-top:2px}.vooraf .diep+.diep{margin-top:10px}.vooraf p+h2{margin-top:16px}
+.lijnkop{margin:24px 0 4px;font-size:calc(1.25rem*var(--maat2))}
+.verhaallijn{isolation:isolate;list-style:none;margin:8px 0 0;padding:0}.verhaallijn li{position:relative;padding:0 0 9px 30px;line-height:1.3;font-size:calc(1.125rem*var(--maat2))}.verhaallijn b{display:block;line-height:1.2}.verhaallijn span{color:var(--ink2);font-size:calc(1rem*var(--maat2))}
+.verhaallijn li::before{content:"";position:absolute;left:2px;top:5px;width:14px;height:14px;border-radius:3px;border:2px solid var(--rand);background:var(--bg);z-index:1}.verhaallijn li::after{content:"";position:absolute;left:8px;top:12px;bottom:-6px;width:2px;background:var(--rand)}.verhaallijn li:last-child{padding-bottom:0}.verhaallijn li:last-child::after{display:none}
+.verhaallijn .eerder::before{background:var(--rand)}.verhaallijn .nu::before{background:var(--knop);border-color:var(--knop)}
+.morgen .nieuwdeel{margin-top:10px}.boekkeus{margin-top:26px}.boekkeus h3{margin-top:14px;font-size:calc(1.125rem*var(--maat2))}.boekkeus p{margin-top:4px;font-size:calc(1.125rem*var(--maat2));line-height:1.45}
