@@ -12,7 +12,7 @@ klaar:{tekst:"Je kent nu het hele verhaal in het kort, en je las verhalen, liede
 ["Ruth, Jona en Esther","Het leven van Jezus","Jezus vergelijkt Zichzelf met Jona in de vis.",["Mattheüs 12:40"],"Met wie uit deze drie boeken vergelijkt Jezus Zichzelf?"],
 ["Psalmen, deel 1","Het leven van Jezus","Uit Psalm 22: Mijn God, Mijn God, waarom hebt U Mij verlaten?",["Psalm 22:2","Mattheüs 27:46"],"Uit welke psalm komen woorden die Jezus aan het kruis roept?"],
 ["Het leven van Jezus","Filippenzen, Kolossenzen en Filemon","Paulus vat de weg van Jezus samen: van heel hoog naar heel laag, en weer omhoog.",["Filippenzen 2:6-11"],"Hoe vat Paulus de weg van Jezus samen?"]]}},
-{t:"Het begin",over:"Hoe het begon met de wereld en met het volk Israël. En daarna het hele verhaal van Jezus, zoals Markus het vertelt.",w:[
+{t:"Hoe het begon",over:"Hoe het begon met de wereld en met het volk Israël. En daarna het hele verhaal van Jezus, zoals Markus het vertelt.",w:[
 ["Genesis: begin en Abraham","Waar alles begint: de schepping, en de belofte aan Abraham."],
 ["Genesis: Jakob en Jozef","Eén familie wordt groot, en komt in Egypte terecht."],
 ["Exodus","Van slavernij naar vrijheid. De rest van de Bijbel kijkt hier vaak op terug."],
