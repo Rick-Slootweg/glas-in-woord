@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Glas in Woord</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b3439">
+<link rel="stylesheet" href="lettertypen.css">
+<link rel="icon" href="icoon-192.png">
+<link rel="apple-touch-icon" href="icoon-180.png">
+<link rel="manifest" href="app.webmanifest">
+<meta name="description" content="Elke dag een stuk uit de Bijbel">
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Glas in Woord">
+<link rel="stylesheet" href="stijl.css">
+</head>
+<body class="kerk">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><radialGradient id="glans" cx=".4" cy=".25" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#001" stop-opacity=".22"/></radialGradient></defs></svg>
+<div id="app"><main id="main" tabindex="-1"><p class="laadt" role="status">De ramen worden klaargezet.</p></main><nav id="nav" aria-label="Onderdelen"></nav></div>
+<script>
+// start de app niet (geen verbinding, een bestand dat niet binnenkomt), dan zegt het scherm dat ook
+(function(){var mis=function(){var m=document.getElementById('main');if(window.appKlaar||!m)return;m.innerHTML='<h1>De app kon niet starten</h1><p class="kern">Misschien is je verbinding even weg. Wat je al las, is bewaard.</p><button class="knop vol" onclick="location.reload()">Probeer het opnieuw</button>'};
+addEventListener('error',function(e){if(e.target&&e.target.tagName==='SCRIPT'&&!window.appKlaar)setTimeout(mis,300)},true);setTimeout(mis,15000)})();
+</script>
+<script src="telefoon.js"></script>
+<script src="kort.js"></script>
+<script src="verwijs.js"></script>
+<script src="ramen.js"></script>
+<script src="beelden.js"></script>
+<script src="groot.js"></script>
+<script src="tocht.js"></script>
+<script src="onderwerpen.js"></script><script src="boeken.js"></script>
+<script src="app.js" onload="window.appKlaar=!!window.laadRaam"></script>
+</body>
+</html>

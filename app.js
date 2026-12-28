@@ -1,0 +1,629 @@
+{
+// kort.js geeft van elk stuk alleen het overzicht. De rest komt per raam binnen (deel/rN.js), zodra het nodig is: zie 'ramen ophalen'.
+if(window.VERHALEN?.length!==735||![window.RAMEN,window.GROOT,window.TOCHT,window.VERWIJS,window.VENSTERS,window.ONDERWERPEN,window.BOEKEN,window.UITLEG].every(Boolean)){
+  document.getElementById('main').innerHTML='<h1>De app is niet helemaal geladen</h1><p class="kern">Misschien is je verbinding even weg. Wat je al las, is bewaard.</p><button class="knop vol" type="button">Probeer het opnieuw</button>';
+  document.querySelector('#main button').onclick=()=>location.reload();throw new Error('niet alle bestanden geladen')}
+const V=window.VERHALEN, T={ov:[],sv:[],ow:[]}, LES=window.LESSEN={}, R=window.RAMEN, G=window.VENSTERS, OND=window.ONDERWERPEN;
+const $=q=>document.querySelector(q), main=$('#main'), nav=$('#nav');
+for(const v of V)v.k=Array(v.k).fill(1); // tot het raam binnen is, weten we alleen hoeveel vragen er zijn
+const SLEUTEL='bijbel-ruitjes-1', TUSSEN=[1,3,7,21,60], PERKEER=5;
+const rustig=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+// ---------- datum: de lokale dag, die om vier uur 's nachts wisselt ----------
+const dag=(plus=0)=>{const d=new Date(Date.now()-4*36e5);d.setHours(12,0,0,0);d.setDate(d.getDate()+plus);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+
+// ---------- voortgang ----------
+// half = verhalen waar je middenin zit, per verhaal; nu = het verhaal dat openstaat; woord = wat je zelf opschreef bij de slotvraag
+// via = stukken die je via een onderwerp las: die maken een raam niet 'bezig'
+// inst.ond = het onderwerp waarin je leest (sleutel uit onderwerpen.js), inst.welkom = het welkomstscherm is gezien
+const leeg=()=>({v:1,bij:0,reset:0,gedaan:{},kaart:{},dagen:[],half:{},woord:{},via:{},over:{},vast:{},meld:[],nu:null,inst:{vert:'ov',maat:1,thema:'auto',gekozen:false,raam:0,ond:'',welkom:false}});
+const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+const heel=x=>{ // alleen bruikbare gegevens doorlaten, zodat iets kapots de app niet blokkeert
+  if(!obj(x)||x.v!==1)return null; const l=leeg(), r={...l,...x};
+  for(const k of['gedaan','kaart','half','inst','woord','via','over','vast'])if(!obj(r[k]))r[k]=l[k];
+  r.inst={...l.inst,...r.inst}; if(!VERT[r.inst.vert])r.inst.vert='ov'; if(!Number.isInteger(r.inst.raam)||!G[r.inst.raam])r.inst.raam=0; if(!OND.some(o=>o.k===r.inst.ond)&&!window.BOEKEN.some(b=>b.k===r.inst.ond))r.inst.ond=''; if(!MATEN.some(m=>m[0]===r.inst.maat))r.inst.maat=1;
+  r.dagen=Array.isArray(r.dagen)?r.dagen.filter(d=>typeof d==='string'):[];
+  r.gedaan={...r.gedaan};r.kaart={...r.kaart};r.half={...r.half};r.woord={...r.woord};r.via={...r.via};r.over={...r.over};r.vast={...r.vast};r.meld=Array.isArray(r.meld)?r.meld.filter(m=>obj(m)&&typeof m.t==='string'&&V[m.i]&&m.op):[];
+  if(!Number.isInteger(r.inst.vorig)||!G[r.inst.vorig])delete r.inst.vorig;
+  for(const k in r.woord){const w=r.woord[k];if(!/^\d+$/.test(k)||!V[k]||!obj(w)||typeof w.t!=='string')delete r.woord[k];else if(w.m!==undefined)r.woord[k]={...w,m:obj(w.m)?Object.fromEntries(Object.entries(w.m).filter(x=>typeof x[1]==='string')):{}}}
+  for(const k in r.gedaan)if(!/^\d+$/.test(k)||!V[k])delete r.gedaan[k];
+  for(const k in r.kaart){const[i,j]=k.split('-');if(!V[i]?.k[j]||!obj(r.kaart[k])||typeof r.kaart[k].due!=='string')delete r.kaart[k]}
+  const stapOk=t=>['boek','gok','lees','antw','q0','q1','diep','band','denk','klaar'].includes(t)||(typeof t==='string'&&/^t:\d+-\d+$/.test(t)&&!!V[t.slice(2).split('-')[0]]?.k[t.split('-')[1]]);
+  for(const k in r.half){const h=r.half[k];if(!/^\d+$/.test(k)||!V[k]||!obj(h)||!Array.isArray(h.stappen)||!h.stappen[h.stap]||h.stappen[h.stap]==='klaar'||!h.stappen.every(stapOk)||['gok','q0','q1'].some(q=>h[q]!==undefined&&![-1,0,1,2,3,9].includes(h[q]))||(h.stap>h.stappen.indexOf('gok')&&!(h.gok>=0))||(h.deel!==undefined&&!(Number.isInteger(h.deel)&&h.deel>0)))delete r.half[k]}
+  for(const k in r.half){const h=r.half[k]={...r.half[k],stappen:[...r.half[k].stappen]},d=h.stappen.indexOf('diep');if(d>=0&&!h.stappen.includes('band')){h.stappen.splice(d+1,0,'band');if(h.stap>d)h.stap++}} // lessen van voor de stap Verbanden
+  if(r.nu!==null&&!r.half[r.nu])r.nu=null;
+  return r};
+const MATEN=[[.9,'Klein'],[1,'Gewoon'],[1.2,'Groot'],[1.45,'Extra groot']];
+const VERT={ow:['OpenWoord','In gewonere taal. Leest het makkelijkst.'],ov:['OpenVertaling','Dicht bij de Statenvertaling, met nieuwere woorden.'],sv:['Statenvertaling','De bekende tekst in het oudere Nederlands.'],eigen:['Mijn eigen Bijbel','De app noemt het gedeelte, jij pakt je Bijbel erbij.']};
+let s=leeg(), doc=null, loopt=false, nogEens=false, bewaard='hier', fout=false, vol=false, gekoppeld=false;
+const lees=()=>{try{return heel(JSON.parse(localStorage.getItem(SLEUTEL)))}catch{return null}};
+const lokaal=()=>{try{localStorage.setItem(SLEUTEL,JSON.stringify(s));vol=false}catch{vol=true}};
+const hooguit=(p,ms=12000)=>Promise.race([p,new Promise((_,n)=>setTimeout(()=>n(new Error('te traag')),ms))]);
+const samen=(a,b)=>{ // twee toestellen: niets kwijtraken
+  b=heel(b); if(!b)return a;
+  if(a.reset!==b.reset)return a.reset>b.reset?a:b;
+  const [nieuw,ouder]=a.bij>=b.bij?[a,b]:[b,a], u={...nieuw,gedaan:{...ouder.gedaan},kaart:{...ouder.kaart},half:{...nieuw.half},woord:{...ouder.woord},via:{...ouder.via,...nieuw.via},over:{...ouder.over,...nieuw.over},vast:{...ouder.vast},meld:[...nieuw.meld]};
+  for(const k in nieuw.vast)if(!u.vast[k]||Math.abs(nieuw.vast[k])>=Math.abs(u.vast[k]))u.vast[k]=nieuw.vast[k]; // later dan nul = bewaard, eronder = weggehaald
+  for(const m of ouder.meld){const x=u.meld.find(y=>y.op===m.op);if(!x)u.meld.push(m);else if(m.weg)x.weg=1}
+  for(const k in nieuw.woord)if(!u.woord[k]||(nieuw.woord[k].op||0)>=(u.woord[k].op||0))u.woord[k]=nieuw.woord[k];
+  for(const k in nieuw.gedaan)if(!u.gedaan[k]||nieuw.gedaan[k]<u.gedaan[k])u.gedaan[k]=nieuw.gedaan[k];
+  for(const k in nieuw.kaart)if(!u.kaart[k]||(nieuw.kaart[k].op||0)>=(u.kaart[k].op||0))u.kaart[k]=nieuw.kaart[k];
+  for(const k in ouder.half)if(!u.half[k]&&!u.gedaan[k]&&!u.over[k])u.half[k]=ouder.half[k];
+  u.dagen=[...new Set([...a.dagen,...b.dagen])].sort(); if(!u.half[u.nu])u.nu=null;
+  if((ouder.inst.op||0)>(nieuw.inst.op||0))u.inst=ouder.inst;
+  return u};
+const neem=w=>{const i=s.nu,h=location.hash==='#les'&&s.half[i];s=samen(s,w);if(h){s.half={...s.half,[i]:h};s.nu=i}}; // een les die openstaat blijft staan
+const haal=async()=>{const p=await hooguit(doc.get());if(p.exists){const d=JSON.parse(JSON.stringify(p.data()));if(d.v>1)throw new Error('gemaakt met een nieuwere app');return d}if(p.metadata?.fromCache)throw new Error('nog geen antwoord');return null};
+let opnieuw=0;
+const wegschrijven=async()=>{ // eerst ophalen en samenvoegen, dan pas schrijven, steeds één tegelijk
+  if(!doc)return; if(loopt){nogEens=true;return}
+  loopt=true;
+  try{const w=await haal();neem(w);lokaal();await hooguit(doc.set(JSON.parse(JSON.stringify(s))));bewaard='account';fout=false}catch{fout=true;clearTimeout(opnieuw);opnieuw=setTimeout(wegschrijven,30000)}
+  loopt=false; if(nogEens){nogEens=false;wegschrijven()}};
+const bewaar=()=>{s.bij=Date.now();neem(lees());lokaal();wegschrijven()};
+const vandaagGelezen=()=>{const d=dag();if(!s.dagen.includes(d))s.dagen.push(d)};
+
+// ---------- ramen: elk raam is een rij verhalen uit V, met een eigen begin en eind ----------
+// het grote raam: een raam hoort bij een deel zodra de namen gelijk zijn
+const GR=window.GROOT, raamOp=t=>G.findIndex(g=>g.t===t), deelBij=g=>GR.P.findIndex(d=>d.w.some(w=>w[0]===G[g].t));
+const raamVan=i=>G.findIndex(g=>i>=g.van&&i<=g.tot), nrVan=i=>+i-G[raamVan(+i)].van+1, W=(g=s.inst.raam)=>G[g];
+const reeks=g=>V.map((_,i)=>i).slice(W(g).van,W(g).tot+1), tel=g=>reeks(g).length;
+const ruitje=i=>`ruitje ${nrVan(i)} uit ${G[raamVan(i)].t}`;
+const isAf=i=>!!s.gedaan[i], alleAf=()=>Object.keys(s.gedaan).length, aantalAf=g=>reeks(g).filter(isAf).length, B=()=>s.nu===null?null:s.half[s.nu]||null;
+// overgeslagen: telt niet als gelezen, maar houdt een raam of de tocht niet tegen; lezen kan altijd nog
+const isOver=i=>!isAf(i)&&!!s.over[i], langs=i=>isAf(i)||isOver(i);
+let laatstOver=null; // om overslaan terug te draaien
+const slaOver=i=>{laatstOver={i,half:s.half[i],nu:+s.nu===i};s.over[i]=Date.now();delete s.half[i];if(+s.nu===i)s.nu=null;netOver=i;einde=null;s.inst.welkom=true;bewaar();ga('vandaag')};
+const zwaarBij=i=>V[i].hulp&&!isAf(i)?'<p class="vs vooraan">Dit is een zwaar stuk. Overslaan mag.</p>':'';
+const slaKnop=i=>isAf(i)||isOver(i)?'':`<button class="stil over" data-sla="${i}">Sla dit stuk over</button>`;
+const volgende=g=>reeks(g).find(i=>!langs(i))??-1;
+// hoeveel van een raam gelezen is, in woorden
+const alleVan=g=>aantalAf(g)===tel(g)?`alle ${tel(g)} ${meer(g)}`:`${aantalAf(g)} van de ${tel(g)} ${meer(g)}`;
+// de volgorde van het grote raam
+const opVolgorde=()=>{const p=g=>{const d=deelBij(g);return d*100+GR.P[d].w.findIndex(w=>w[0]===G[g].t)};return G.map((_,g)=>g).sort((a,b)=>p(a)-p(b))};
+// de tocht: een etappe is af als alle vijf de ramen er zijn en gelezen zijn; nuEt = de eerste die nog niet af is
+const TO=window.TOCHT, inEt=n=>TO[n].w.map(w=>raamOp(w[0])), etVan=g=>TO.findIndex(e=>e.w.some(w=>w[0]===G[g].t)), etAf=n=>inEt(n).every(g=>g>=0&&volgende(g)<0);
+const tochtAf=()=>TO.every((_,n)=>etAf(n));
+const nuEt=()=>{const n=TO.findIndex((_,n)=>!etAf(n));return n<0?TO.length-1:n};
+const bezigIn=g=>volgende(g)>=0&&reeks(g).some(i=>isAf(i)?!s.via[i]:s.half[i]&&!s.half[i].ond);
+const anderRaam=()=>TO.flatMap((_,n)=>inEt(n)).find(g=>g>=0&&volgende(g)>=0)??-1; // het eerste raam op de route waar nog iets te lezen is
+const eigenRaam=()=>bezigIn(s.inst.raam)?s.inst.raam:-1; // waar je zelf in leest, ook buiten de route
+const halte=n=>{const L=inEt(n).filter(g=>g>=0&&volgende(g)>=0);return L.find(g=>g===s.inst.raam&&bezigIn(g))??L.find(bezigIn)??L[0]??-1};
+const naarRaam=g=>{delete s.inst.vorig;s.inst.raam=g;s.inst.ond='';s.inst.welkom=true;s.inst.op=Date.now();if(s.nu!==null&&raamVan(+s.nu)!==g)s.nu=reeks(g).find(i=>s.half[i])??null};
+// onderwerpen: acht stukken uit allerlei ramen bij één woord
+// een Bijbelboek werkt als een onderwerp: eigen rij stukken, en je blijft erin tot je iets anders kiest
+const inDitBoek=i=>V[i].r.replace(/ \d+:.*$/,'').replace(/^Psalm$/,'Psalmen');
+// stukken uit raam 1 en 2 staan ook bij hun eigen boek, behalve als hetzelfde gedeelte daar al uit een later raam komt (DUBBEL, index)
+const DUBBEL=new Set([0,1,2,3,4,9,15,17,30,31,33]), beginVan=i=>{const m=V[i].r.match(/ (\d+):(\d+)/);return m?m[1]*1000+ +m[2]:0};
+const BOEK=window.BOEKEN.map(b=>({...b,t:b.n,boek:1,over:b.z,w:V.map((_,i)=>i).filter(i=>!DUBBEL.has(i)&&inDitBoek(i)===b.n).sort((x,y)=>beginVan(x)-beginVan(y)).map(i=>[i,''])})).filter(b=>b.w.length);
+const naarOnd=o=>`${o.boek?'boek':'onderwerp'}-${o.k}`, heelBoek=o=>o.boek&&(o.heel||metBoek(o.w[0][0])), aantalO=o=>o.boek?o.w.length:'acht';
+const ondVan=k=>OND.find(o=>o.k===k)||BOEK.find(o=>o.k===k), ondNaam=o=>o.t.replace('&shy;',''), ondWoord=o=>o.boek?`uit ${o.t}`:`over ${ondNaam(o).toLowerCase()}`, ondReeks=o=>o.w.map(w=>w[0]), ondVolg=o=>ondReeks(o).find(i=>!langs(i))??-1, ondAf=o=>ondReeks(o).filter(isAf).length;
+const nieuwHier=()=>!s.inst.welkom&&!alleAf()&&!Object.keys(s.half).length&&!s.dagen.length;
+const esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+// een raam met boeken: elk boek is een rij stukken die samen het hele boek zijn
+const metBoek=i=>!!G[raamVan(i)].boeken, stukkenVan=i=>reeks(raamVan(i)).filter(x=>V[x].d===V[i].d), boekUit=i=>metBoek(i)&&stukkenVan(i).every(isAf);
+const naamBoek=i=>V[i].heet||V[i].d;
+const hetBoek=i=>(W(raamVan(i)).twee?'de boeken ':W(raamVan(i)).brieven?'de brief ':'het boek ')+naamBoek(i);
+// de stukken die samen bij één kennismaking horen, en of je daar nog helemaal niet in gelezen hebt
+// (een raam kan ook delen uit twee of drie boeken hebben: dan begint er een kring bij elk stuk met een kennismaking)
+const kring=i=>{if(metBoek(i))return stukkenVan(i);const L=reeks(raamVan(i)),B=L.filter(x=>V[x].boek),a=B.filter(x=>x<=i).pop()??L[0],z=B.find(x=>x>i);return L.filter(x=>x>=a&&(z===undefined||x<z))}, meerBoeken=g=>!W(g).boeken&&reeks(g).filter(x=>V[x].boek).length>1, nieuwBoek=i=>!kring(i).some(isAf);
+// zo staat een gedeelte op het scherm: een hele psalm zonder verzen, en nooit afgebroken bij het streepje
+const plaatsKaal=i=>G[raamVan(i)].psalmen&&!/^Psalm (40|119):/.test(V[i].r)?V[i].r.replace(/:.*/,''):V[i].r.replace('Filemon 1:','Filemon vers '), plaats=i=>plaatsKaal(i).replace(/\d.*$/,m=>`<span class="nb">${m}</span>`);
+const stukje=()=>'stuk', dit=()=>'het stuk', meer=()=>'stukken', inBoek=(i,kort)=>metBoek(i)?`${kort?'Stuk':V[i].d+', stuk'} ${stukkenVan(i).indexOf(+i)+1} van ${stukkenVan(i).length}`:'';
+const rijtje=n=>n.length<2?n.join(''):n.slice(0,-1).join(', ')+' en '+n[n.length-1];
+const deelVan=i=>s.half[i]?s.half[i].stap/(s.half[i].stappen.length-1):0;
+const kaart=id=>{const [i,j]=id.split('-').map(Number);return {id,i,v:V[i].k[j][0],a:V[i].k[j][1],p:V[i].k[j][2],tip:V[i].k[j][3]}};
+const teDoen=()=>Object.keys(s.kaart).filter(k=>s.kaart[k].due<=dag()).sort((a,b)=>s.kaart[a].due<s.kaart[b].due?-1:1);
+let metHint=''; // de kaart waarbij de hint open is geweest: dan schuift 'Wist ik' niet op naar een langere tussentijd
+const beoordeel=(id,wist,basis)=>{const k=basis||s.kaart[id]||{lv:0},lv=wist?Math.min((k.lv||0)+(metHint===id?0:1),TUSSEN.length-1):0;metHint='';s.kaart[id]={lv,due:dag(TUSSEN[lv]),op:Date.now()};vandaagGelezen();bewaar()};
+
+const hussel=(n,zaad)=>{const a=[...Array(n).keys()];let x=zaad*7919+13;for(let i=n-1;i>0;i--){x=(x*1103515245+12345)%2147483648;const j=Math.floor(x/2147483648*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const ic=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const vink=ic('M4 13l5 5L20 6'), kruisje=ic('M6 6l12 12M18 6L6 18'), pijl=ic('M15 5l-7 7 7 7'), pijlR=ic('M9 5l7 7-7 7');
+const dagen=n=>n===1?'1 dag':n+' dagen';
+const minuten=i=>Math.round(V[i].n[Math.max(0,['ov','sv','ow'].indexOf(s.inst.vert))]/170+5.5);
+// waar je gebleven bent in een stuk, en hoe lang het nog duurt
+const STAP={gok:[1,'vraag vooraf'],lees:[2,'lezen'],antw:[3,'nakijken'],q0:[4,'twee vragen'],q1:[4,'twee vragen'],diep:[5,'verdieping'],band:[6,'verbanden'],denk:[7,'laatste vraag']};
+const waarBen=i=>{const h=s.half[i],x=h&&STAP[h.stappen[h.stap]];return x&&h.stap?` met stap ${x[0]}: ${x[1]}`:''};
+const duur=i=>{const n=s.half[i]?Math.max(1,Math.round(minuten(i)*(1-deelVan(i)))):minuten(i);return `${s.half[i]&&deelVan(i)?'nog ':''}ongeveer ${n===1?'1 minuut':n+' minuten'}`};
+
+// ---------- verzen opzoeken: elke verwijzing is ter plekke te lezen ----------
+const boekVan=i=>V[i].r.replace(/ \d+:.*$/,''), hfstVan=i=>+V[i].r.match(/ (\d+):/)[1];
+const netjes=(i,plek)=>/^vers/.test(plek)?`${boekVan(i)} ${hfstVan(i)}:${plek.replace(/^vers /,'')}`:plek;
+const opzoek=(i,ref)=>{const k=s.inst.vert==='eigen'?'ov':s.inst.vert, nr=['ov','sv','ow'].indexOf(k);
+  return window.VERWIJS(ref).map(d=>({...d,z:d.n.map(n=>[n,window.STUKKEN?.[d.b+' '+d.h]?.[n]?.[nr]??(d.b===boekVan(i)?T[k][i].find(x=>x[0]===d.h&&x[1]===n)?.[2]:null)]).filter(x=>x[1])})).filter(d=>d.z.length)};
+const verstekst=(i,ref)=>{const D=opzoek(i,ref);return `<div class="tekst klein">${D.map(d=>`${D.length>1?`<b class="plek">${d.b} ${d.h}</b>`:''}<p>${d.z.map(x=>`<sup>${x[0]}</sup>${x[1]} `).join('')}</p>`).join('')}</div>`};
+const verwijs=(i,plek,kop,open)=>{const ref=netjes(i,plek);return opzoek(i,ref).length?`<details ${open&&opzoek(i,ref).reduce((n,d)=>n+d.z.length,0)<=10?'open':''}><summary>${kop||'Lees '+ref}</summary>${verstekst(i,ref)}</details>`:`<p class="vs">${ref}</p>`};
+const uitVerhaal=k=>window.VERWIJS(netjes(k.i,k.p)).every(d=>d.n.every(n=>T.ov[k.i].some(x=>x[0]===d.h&&x[1]===n)&&d.b===boekVan(k.i)));
+const alineas=i=>{let hs=0;return lap(i).map(k=>`<p>${k.map(x=>{const n=hs&&hs!==x[0];hs=x[0];return `<sup>${n?x[0]+':':''}${x[1]}</sup>${x[2]} `}).join('')}</p>`).join('')};
+const heelstuk=i=>`<details class="erbij"><summary>Lees het stuk er nog eens bij</summary><div class="tekst klein">${alineas(i)}</div></details>`;
+// een telefoonnummer bij stukken waarin iemand liever dood wil zijn
+const hulp=`<aside class="hulp"><p>Herken je dat je liever dood zou zijn? Blijf er niet alleen mee. Vertel het iemand die je vertrouwt, of bel 113. Dat kan dag en nacht.</p><a class="knop rand" href="tel:113">Bel 113</a></aside>`;
+const hulpBij=i=>V[i].hulp?hulp:'';
+const les=i=>LES[i+1];
+// een nummer om te bellen of een site om te chatten: met één tik te gebruiken
+const belbaar=t=>t.replace(/(?<![\w>:])0800-\d{4}/g,n=>`<a class="bel" href="tel:${n.replace('-','')}">${n}</a>`).replace(/(?<![\w./])113\.nl/g,'<a class="bel" href="https://www.113.nl" target="_blank" rel="noopener">113.nl</a>').replace(/((?:bel|bellen met)(?: dan| dag en nacht)? )(11[23])(?!\d|\.\w)/gi,'$1<a class="bel" href="tel:$2">$2</a>');
+const laatZien=t=>`<details class="onthul"><summary>Laat het antwoord zien</summary><p>${t}</p></details>`;
+const diepHtml=(i,open)=>V[i].diep[2].map((r,n)=>`<p>${les(i)?.kijk?.[n]||V[i].kijk[n]}</p>${verwijs(i,r,'Lees '+r,open&&!n)}${les(i)?.toon[n]?laatZien(les(i).toon[n]):''}`).join('');
+const NEEM='Wat neem je mee?', gekozenLes=i=>les(i).les.findIndex(x=>x[2]===s.woord[i]?.v); // de gekozen vraag wordt met de tekst bewaard
+const lesHtml=i=>{const L=les(i),g=gekozenLes(i);return `<section class="doel"><h2>${L.wil}</h2><p>${L.doel}</p></section><h2 class="denk" id="denkvraag">${NEEM}</h2><p class="meta kies">${L.les.length>1?'Kies een vraag als je wilt. Opschrijven mag, maar hoeft niet.':'Een vraag om over na te denken.'}</p><ol class="lessen">${L.les.map(([k,t,v],n)=>`<li><h3>${k}</h3><p>${belbaar(t)}</p><button class="vraag" id="les-${n}" data-les="${n}" aria-pressed="${n===g}">${v}</button>${n===g?schrijf(i,n):''}</li>`).join('')}</ol>${g<0&&woordVan(i)?schrijf(i):''}`}; // tekst van voor de keuze staat eronder
+const bijRuit=(i,j)=>`${raamVan(i)===raamVan(j)?'ruitje '+nrVan(j):ruitje(j)}: ${V[j].t}`;
+const dieperHtml=i=>V[i].dieper?`<section class="dieper"><h3 aria-level="2">Ga dieper</h3><p class="vs">Extra, voor als je meer wilt weten.</p>${V[i].dieper.map(([soort,kop,tekst,refs])=>`<details><summary><span>${kop}<small>${soort}</small></span></summary><div class="binnen"><p>${belbaar(tekst)}</p>${refs.map(r=>verwijs(i,r,'Lees '+r)).join('')}</div></details>`).join('')}</section>`:'';
+const bandRij=(kop,t)=>t.startsWith(kop+' ')?`<div class="door"><dt>${kop}</dt> <dd>${t.slice(kop.length+1)}</dd></div>`:`<div><dt>${kop}</dt><dd>${t}</dd></div>`; // begint de zin al zo, dan loopt hij door
+const bandTekst=(ref,hier,daar,samen)=>`<dl class="lijnen">${bandRij('In dit stuk',hier)}${bandRij('In '+ref,daar)}<div class="samen"><dt>Het verband</dt><dd>${samen}</dd></div></dl>`;
+const bandHtml=(i,inLes)=>`<div class="banden">${(les(i)?les(i).band.map(([ref,h,d,x,r])=>[ref,bandTekst(ref,h,d,x),r]):V[i].band.map(([ref,w,r])=>[ref,`<p>${w}</p>`,r])).map(([ref,waarom,r],n)=>`<div class="band ${r&&!les(i)?'metruit':''}">${r&&!les(i)?`<div class="miniruit" aria-hidden="true">${R.teken(r-1,isAf(r-1)?1:0)}</div>`:''}<div>${waarom}${r&&!(inLes&&les(i))?inLes?`<p class="vs">Hoort bij ${bijRuit(i,r-1)}</p>`:`<button class="stil" data-ga="verhaal-${r}">Naar ${bijRuit(i,r-1)}</button>`:''}</div>${verwijs(i,ref,'Lees '+ref,inLes&&!n)}</div>`).join('')}</div>`;
+
+const boekHtml=i=>V[i].boek.map(([a,b])=>`<h3>${a}</h3><p class="diep">${b}</p>`).join('');
+const boekrij=(i,aan)=>`<div class="boekrij" role="img" aria-label="${V[i].d}, ${stukkenVan(i).length} ruitjes${aan?', allemaal gelezen':''}">${stukkenVan(i).map(x=>R.teken(x,aan||isAf(x)?1:0)).join('')}</div>`;
+
+// ---------- schermen ----------
+const ICO={vandaag:'<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.700 1.700M17.300 17.300L19 19M19 5l-1.700 1.700M6.700 17.300L5 19"/>',ontdek:'<circle cx="12" cy="12" r="9.5"/><path d="M16.2 7.800L13.700 13.700L7.800 16.200L10.300 10.300Z"/>',onthouden:'<path d="M4 8h12v12H4zM8 8V4h12v12h-4"/>',instellingen:'<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/>'};
+const TITEL={vandaag:'Vandaag',ontdek:'Ontdek',onthouden:'Onthouden',instellingen:'Instellingen'};
+const naam=h=>h==='tocht'?'Je tocht':TITEL[h];
+const maakNav=nu=>{const n=teDoen().length;nav.hidden=!nu;nav.innerHTML=Object.keys(ICO).map(k=>`<button data-ga="${k}" ${k===nu?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg><span>${TITEL[k]}${k==='onthouden'&&n?'<i class="stip"></i><span class="weg">, er staan vragen klaar</span>':''}</span></button>`).join('')};
+const ga=h=>{if(location.hash==='#'+h)toon();else location.hash=h};
+let oud='', eerst=true, einde=null, netOver=null, hh=null, vv=null; // einde = verhaal dat net af is
+const kerk=aan=>document.body.classList.toggle('kerk',aan);
+const stijl=()=>{const b=document.body;b.classList.toggle('licht',s.inst.thema==='licht');b.classList.toggle('nacht',s.inst.thema==='donker');document.documentElement.style.setProperty('--maat',s.inst.maat);document.documentElement.dataset.maat=s.inst.maat>1.4?'groter':'';document.documentElement.style.setProperty('--maat2',1+(s.inst.maat-1)*.6);document.documentElement.style.setProperty('--maat3',1+Math.max(0,s.inst.maat-1)*.35)};
+// terug naar een scherm waar je vandaan kwam: op dezelfde plek
+if('scrollRestoration' in history)history.scrollRestoration='manual';
+const plek={}, diepte=h=>h==='tocht'?1:/^etappe-/.test(h)||h==='venster'||h==='onderwerpen'||h==='boeken'||h==='zoeken'||h==='hulp'?2:/^(deel|onderwerp|boek)-/.test(h)?3:/^venster-/.test(h)?4:/^verhaal-/.test(h)?5:0;let vanaf='tocht', uitOnd='', ondTerug='vandaag', uitPlek='', hulpTerug='instellingen', netStop=false; // uitOnd = het onderwerp waaruit je een stuk opende
+const bijNav=()=>ondTerug==='vandaag'?'vandaag':'ontdek';
+const heetPlek=h=>TITEL[h]?TITEL[h]:h==='zoeken'?'Zoeken':h==='venster'?'Het grote raam':/^deel-/.test(h)?GR.P[h.slice(5)-1].n:/^etappe-/.test(h)?`Deel ${h.slice(7)}`:'Je tocht';
+// ---------- ramen ophalen ----------
+const binnen=new Set(), bezig={};
+window.RAAM=(g,x)=>{const a=g*21;x.v.forEach((v,n)=>Object.assign(V[a+n],v));x.les.forEach((l,n)=>LES[a+n+1]=l);for(const k in T)x[k].forEach((l,n)=>T[k][a+n]=l);
+  for(const k in x.st)window.STUKKEN[k]={...window.STUKKEN[k],...x.st[k]};binnen.add(g)};
+const laad=g=>binnen.has(g)?Promise.resolve():bezig[g]??=new Promise((goed,mis)=>{const e=document.createElement('script');e.src=`deel/r${g+1}.js`;
+  const klaar=()=>{delete bezig[g];e.remove();binnen.has(g)?goed():mis(new Error('raam '+(g+1)+' kwam niet binnen'))};e.onload=e.onerror=klaar;document.head.append(e)});
+window.laadRaam=laad; // voor de tests
+// welke ramen een scherm nodig heeft voordat het te tekenen is
+const vanKaarten=L=>L.map(k=>raamVan(+k.split('-')[0]));
+const nodig=h=>{const m=h.match(/^(verhaal|venster)-(\d+)$/),n=m&&m[2]-1;let u=[];
+  if(h==='les'&&B())u=[raamVan(+s.nu),...vanKaarten(B().stappen.filter(x=>x.startsWith('t:')).map(x=>x.slice(2)))];
+  else if(h==='herhalen'&&Object.keys(s.kaart).length){hh??=maakRonde();u=vanKaarten(hh.lijst.filter(x=>x.id).map(x=>x.id))}
+  else if(h==='onthouden')u=Object.keys(s.woord).filter(k=>teksten(k).some(x=>!x[0])).map(k=>raamVan(+k));
+  else if(m&&m[1]==='verhaal'&&V[n]&&isAf(n))u=[raamVan(n)];
+  else if(m&&m[1]==='venster'&&G[n]&&(W(n).boeken||meerBoeken(n)))u=[n];
+  return [...new Set(u)].filter(g=>!binnen.has(g))};
+// wat je waarschijnlijk zo gaat lezen, haalt de app alvast op als het scherm er staat
+let straks=0;
+const alvast=h=>{clearTimeout(straks);straks=setTimeout(async()=>{const on=ondVan(s.inst.ond),m=h.match(/^(verhaal|venster)-(\d+)$/),i=B()?+s.nu:on&&ondVolg(on)>=0?ondVolg(on):volgende(),na=i<0?-1:on?ondReeks(on).find(x=>x!==i&&!langs(x))??-1:reeks(raamVan(i)).filter(x=>!langs(x)).length<4?anderRaamNa(raamVan(i)):-1;
+  const L=[...(m?[m[1]==='verhaal'?raamVan(m[2]-1):m[2]-1]:[]),...(i<0?[]:[raamVan(i)]),...vanKaarten(teDoen().slice(0,PERKEER)),...(na<0?[]:[on?raamVan(na):na])];
+  for(const g of new Set(L))if(G[g])try{await laad(g);vulPlek()}catch{return}},600)};
+const anderRaamNa=g=>TO.flatMap((_,n)=>inEt(n)).find(x=>x>=0&&x!==g&&volgende(x)>=0)??-1;
+let wacht=0;
+const haalEerst=(h,L)=>{const nr=++wacht,nog=()=>nr===wacht&&(location.hash.slice(1)||'vandaag')===h;
+  const melding=setTimeout(()=>{if(nog()){$('.lesbalk')?.remove();main.className='';main.innerHTML='<p class="laadt" role="status">Even ophalen…</p>'}},350);
+  hooguit(Promise.all(L.map(laad)),30000).then(()=>{if(nog())toon()},()=>{if(!nog())return;$('.lesbalk')?.remove();kerk(true);main.className='';
+    main.innerHTML='<h1>Dit kon niet worden opgehaald</h1><p class="kern">Misschien is je verbinding even weg. Wat je al las, is bewaard.</p><button class="knop vol" data-doe="nogeens">Probeer het opnieuw</button>'+wel()+'<button class="stil over" data-ga="vandaag">Naar Vandaag</button>';richt('h1')}).finally(()=>clearTimeout(melding))};
+// zonder verbinding: wat al binnen is, kun je gewoon lezen
+const wel=()=>{const L=[...binnen].flatMap(reeks).filter(i=>!langs(i)).slice(0,2);return L.length?`<p class="meta">Dit kun je nu wel lezen:</p>${L.map(i=>`<button class="knop vol rand tussen" data-ga="verhaal-${i+1}">${V[i].t}</button>`).join('')}`:''};
+const toon=()=>{{const h=location.hash.slice(1)||'vandaag',L=nodig(h);if(L.length){haalEerst(h,L);return}wacht++;alvast(h)}
+  document.querySelector('dialog.glas')?.close('');
+  const h=location.hash.slice(1)||'vandaag', m=h.match(/^verhaal-(\d+)$/), on=ondVan(h.match(/^(?:onderwerp|boek)-([a-z]+)$/)?.[1]), welkom=h==='welkom'||h==='vandaag'&&nieuwHier(), g=h.match(/^venster-(\d+)$/), p=h.match(/^deel-([2-7])$/), et=h.match(/^etappe-([1-7])$/), donker=!!p||!!et||h==='venster'||h==='tocht';
+  if(oud!==h){plek[oud]=scrollY;if(diepte(h)===4&&diepte(oud)<4)vanaf=diepte(oud)||TITEL[oud]?oud:'tocht';if(h==='hulp')hulpTerug=TITEL[oud]||oud==='les'?oud:'instellingen';if(h==='onderwerpen'&&!/^((onderwerp|verhaal|boek)-|boeken$)/.test(oud))ondTerug=oud==='tocht'||oud==='vandaag'?oud:'ontdek'}
+  if(on)uitOnd=on.k;else if(!m&&h!=='les')uitOnd='';
+  if(m&&(oud==='onthouden'||oud==='zoeken'))uitPlek=oud;else if(!m&&h!=='les')uitPlek=''; // geopend bij Onthouden of Zoeken
+  $('meta[name=theme-color]')?.setAttribute('content',donker?'#061418':'#0b3439');document.body.classList.toggle('muur',donker);
+  stijl(); if(h!=='herhalen')hh=null; if(h!=='volgorde')vv=null; if(h!=='vandaag')einde=null;
+  if(h==='les'&&B()){maakNav('');toonLes()}
+  else{
+    $('.lesbalk')?.remove(); kerk(h!=='herhalen'&&h!=='volgorde');
+    if(welkom){maakNav('');toonWelkom(h==='welkom')}
+    else if(h==='tocht'){maakNav('ontdek');toonTocht()}
+    else if(h==='onderwerpen'){maakNav(bijNav());toonOnderwerpen()}
+    else if(h==='boeken'){maakNav('ontdek');toonBoeken()}
+    else if(h==='zoeken'){maakNav('ontdek');toonZoeken()}
+    else if(h==='hulp'){maakNav(TITEL[hulpTerug]?hulpTerug:'vandaag');toonHulp()}
+    else if(on){maakNav(on.boek?'ontdek':bijNav());toonOnderwerp(on)}
+    else if(h==='herhalen'){maakNav('');toonHerhalen()}
+    else if(h==='volgorde'){maakNav('');toonVolgorde()}
+    else if(m&&V[m[1]-1]){maakNav(uitPlek?(uitPlek==='zoeken'?'ontdek':uitPlek):uitOnd&&!ondVan(uitOnd).boek?bijNav():'ontdek');toonVerhaal(m[1]-1)}
+    else if(g&&G[g[1]-1]){maakNav('ontdek');toonVenster(g[1]-1)}
+    else if(p){maakNav('ontdek');toonDeel(p[1]-1)}
+    else if(h==='venster'){maakNav('ontdek');toonGroot()}
+    else if(et){maakNav('ontdek');toonEtappe(et[1]-1)}
+    else{const k=TITEL[h]?h:'vandaag';if(k!==h&&h!=='')history.replaceState(null,'','#vandaag');maakNav(k);({vandaag:toonVandaag,ontdek:toonOntdek,onthouden:toonOnthouden,instellingen:toonInst})[k]()}}
+  if(oud!==h){window.scrollTo(0,0);if(oud)kop();
+    if(diepte(h)&&diepte(h)<diepte(oud)&&plek[h]){window.scrollTo(0,plek[h]);[...main.querySelectorAll(`button[data-ga="${oud}"]:not(.terug)`)].find(b=>{const q=b.getBoundingClientRect();return q.bottom>0&&q.top<innerHeight})?.focus({preventScroll:true})}} oud=h;titel()};
+const titel=()=>{const k=(main.querySelector('h1,h2')?.textContent||'').trim(),n=$('.lesbalk')&&B()?STAP[B().stappen[B().stap]]:0;document.title=`${n?`${V[s.nu].t}, stap ${n[0]} van 7`:k||'Glas in Woord'}${k==='Glas in Woord'?'':' | Glas in Woord'}`};
+const richt=q=>{const e=main.querySelector(q);if(e){e.tabIndex=-1;e.focus({preventScroll:true})}};
+const kop=()=>{if(!main.querySelector('h1'))main.querySelector('h2')?.setAttribute('aria-level','1');richt('h1,h2');window.scrollTo(0,0);titel()};
+const raam=(i,deel,eerst)=>`<div class="raamvlak">${deel?`<div class="gloed" aria-hidden="true"><div class="licht-op-muur">${R.teken(i,deel)}</div></div>`:''}<div class="boog">${R.teken(i,eerst??deel,true)}</div></div>`;
+
+const kwijt=()=>vol&&gekoppeld&&bewaard!=='account'?'<p class="melding" role="status">Bewaren lukt nu niet op dit toestel. Wat je leest, is weg als je de app sluit. Open de app in een gewoon venster, geen privévenster.</p>':'';
+const heelRaam=(g,op)=>`<div class="venster af${op?' optrekken':''}" role="img" aria-label="Het raam ${W(g).t}, ${alleVan(g)} gelezen"><div class="kop">${R.top(op?0:aantalAf(g)/tel(g),g)}</div>${reeks(g).map((i,p)=>`<div ${isAf(i)?'':'class="dof"'} style="grid-area:${Math.ceil(tel(g)/3)+1-Math.floor(p/3)}/${p%3+1};--rij:${Math.floor(p/3)}">${R.teken(i,op||!isAf(i)?0:1)}</div>`).join('')}</div>`;
+// alles gelezen: het grote raam in volle glans, en elke dag een stuk om opnieuw te lezen
+const toonAlles=(gemeld='')=>{const af=Object.keys(s.gedaan).map(Number),doen=teDoen().length,i=af[[...dag()].reduce((n,c)=>(n*31+c.charCodeAt(0))%99991,7)%af.length],net=af.some(x=>s.gedaan[x]===dag());main.className='vandaag alles';
+  main.innerHTML=kwijt()+gemeld+`<div class="doek"></div><h1>Je hele tocht is af</h1><p class="kern">${G.length} ramen, ${af.length} stukken, uit alle 66 Bijbelboeken. ${net?'Kom morgen terug voor een stuk om opnieuw te lezen.':'Er staat nog veel meer in de Bijbel zelf.'}</p>
+    <button class="knop vol" data-ga="venster">Bekijk het grote raam</button>
+    <button class="knop vol rand tussen" data-ga="verhaal-${i+1}">Lees opnieuw: ${V[i].t}</button>${doen?'<button class="knop vol rand tussen" data-ga="herhalen">Herhaal wat klaarstaat</button>':''}
+    <div class="onder rijtje"><button class="stil" data-ga="etappe-${TO.length}">Kijk terug op deel ${TO.length}</button><button class="stil" data-ga="onthouden">Wat je opschreef</button></div>`;
+  const d=main.querySelector('.doek'),c=doekVoor('groot',d.clientWidth,GR.groot).c;c.setAttribute('aria-label',`Het grote raam, ${af.length} stukken gelezen`);d.prepend(c)};
+const toonVandaag=()=>{
+  const nu=B(), on=ondVan(s.inst.ond), vandaagAf=(on?ondReeks(on):reeks()).filter(i=>s.gedaan[i]===dag()).pop();
+  const O=on&&(ondVolg(on)>=0||einde!==null||vandaagAf!==undefined)?on:null; // een onderwerp dat uit is, blijft alleen vandaag nog staan
+  const vol=O?ondVolg(O):volgende(), nieuw=anderRaam(), metO=O?`data-ond="${O.k}"`:'';
+  const verder=nieuw<0?'':`<button class="knop vol rand tussen" data-raam="${nieuw}">${aantalAf(nieuw)?'Verder met':'Begin aan'}: ${W(nieuw).t}</button>`;
+  main.className='vandaag';
+  const so=netOver;netOver=null;const st=netStop;netStop=false;const gemeld=so!==null?`<div class="melding"><p role="status">‘${V[so].t}’ is overgeslagen.</p><button class="stil" data-doe="tochniet">Toch niet overslaan</button></div>`:st&&B()?'<div class="melding"><p role="status">Je plek is bewaard. Ga verder wanneer je wilt.</p></div>':'';
+  if(!nu&&nieuw<0&&!(einde!==null&&!eerst)){toonAlles(gemeld);return}
+  if(einde!==null||(!nu&&vandaagAf!==undefined)){ // het einde van vandaag: niets dat trekt
+    const i=einde??vandaagAf, g=raamVan(i), her=einde!==null&&!eerst, klaar=!her&&volgende(g)<0, et=etVan(g), etKlaar=klaar&&etAf(et), uit=!her&&!klaar&&boekUit(i), eerste=!her&&alleAf()===1, zwaar=V[i].hulp, vorig=!O&&s.inst.vorig!==undefined&&s.inst.vorig!==s.inst.raam&&volgende(s.inst.vorig)>=0?s.inst.vorig:-1;
+    const net=einde!==null&&!rustig(), morgen='Kom morgen terug voor het volgende stuk. Verder lezen mag altijd.';
+    const kopje=etKlaar&&nieuw<0?'Je hele tocht is af':etKlaar?`Deel ${et+1} van je tocht is af`:klaar?'Je raam is af':uit?`${V[i].d} is uit`:her?'Opnieuw gelezen':'Klaar voor vandaag';
+    const zin=klaar?`${W(g).boeken&&aantalAf(g)===tel(g)?`${boekUit(i)&&V[i].slot?V[i].slot+' ':''}Je las ${rijtje([...new Set(reeks(g).map(x=>V[x].d))])} helemaal, van begin tot eind.`:`${W(g).t}, ${alleVan(g)}.`} ${etKlaar?`Daarmee zijn alle vijf de ramen van ${TO[et].t} af. ${nieuw<0?'Je las stukken uit alle 66 Bijbelboeken.':''}`:nieuw<0?'':`Het volgende raam op je tocht is ${W(nieuw).t}, wanneer je maar wilt.`}`
+      :her?`${V[i].t}, ${plaats(i)}. De vragen hierover komen terug wanneer ze aan de beurt zijn.`
+      :uit?`${stukkenVan(i).map(x=>V[x].slot||'').join('')} Je hebt het hele boek gelezen. ${O&&vol<0?'Kom morgen terug, of kies iets anders.':morgen}`
+      :O&&vol<0?`Je las ${ondAf(O)===O.w.length?`alle ${aantalO(O)} ${O.boek?'':'de '}stukken`:`${ondAf(O)} van de ${O.w.length} stukken`} ${ondWoord(O)}. Kom morgen terug, of kies iets anders.`
+      :zwaar?`Dit was een zwaar stuk. Je hoeft er vandaag niets meer mee. ${morgen}`
+      :eerste?`Dit was je eerste ruitje. Het straalt nu in een raam van ${tel(g)}. ${morgen}`
+      :`Dit ruitje straalt nu in je raam${O?'':`: ${aantalAf(g)} van de ${tel(g)}`}. ${morgen}`;
+    const hoofd=etKlaar?`<button class="knop vol" data-ga="etappe-${et+1}">Kijk terug op deel ${et+1}</button>`:klaar?`<button class="knop vol" data-ga="tocht">Bekijk je tocht</button>${vol<0&&!O?verder:''}`:O&&vol<0?`<button class="knop vol" data-ga="${O.boek?'boeken':'onderwerpen'}">Kies een ander ${O.boek?'Bijbelboek':'onderwerp'}</button>${volgende()<0?verder:`<button class="knop vol rand tussen" data-raam="${s.inst.raam}">Lees ${W().t}</button>`}`:vol<0?'':`<button class="knop vol rand" data-start="${vol}" ${metO}>Toch nog een stuk</button>`;
+    main.innerHTML=kwijt()+gemeld+(klaar?heelRaam(g,net):raam(i,1,net?.875:1))+`<h1>${kopje}</h1>${etKlaar?vijf(et):''}${uit?boekrij(i,true):''}<p class="kern">${zin}</p>${zwaar?hulp:''}${s.woord[i]?.v||woordVan(i).trim()?`<div class="neemmee"><p>Dit neem je mee:</p>${s.woord[i].v?`<strong>${s.woord[i].v}</strong>`:''}${woordVan(i).trim()?`<q>${esc(woordVan(i))}</q>`:''}</div>`:''}
+    ${vol<0?'':`<div class="morgen"><p>De volgende keer${/[?!]$/.test(V[vol].t)?`: ${V[vol].t}`:`, in ‘${V[vol].t}’:`}</p><strong>${V[vol].raad[0]}</strong></div>`}
+    <div class="slotrij">${hoofd}${vorig>=0?`<button class="stil" data-raam="${vorig}">Terug naar ${W(vorig).t}</button>`:''}${O?`<button class="stil" data-ga="${naarOnd(O)}">Terug naar ${ondNaam(O)}</button>`:`<button class="stil" data-ga="venster-${g+1}">Bekijk je raam</button>`}${klaar||vorig>=0||O&&vol<0?'':'<button class="stil" data-ga="ontdek">Kies iets anders</button>'}</div>`;
+    if(net)setTimeout(()=>main.querySelectorAll('.boog .sch,.optrekken>div:not(.dof) .sch').forEach(e=>e.classList.add('aan')),450);
+    return}
+  if(vol<0&&!nu){const doen=teDoen().length;main.innerHTML=kwijt()+gemeld+heelRaam(s.inst.raam)+`<h1>Je raam is af</h1><p class="kern">${W().t}, ${alleVan(s.inst.raam)}. ${etAf(etVan(s.inst.raam))?`Daarmee is deel ${etVan(s.inst.raam)+1} van je tocht af. `:''}De vragen blijven terugkomen.</p>${nieuw<0?'':`<button class="knop vol" data-raam="${nieuw}">${aantalAf(nieuw)?'Verder met':'Begin aan'}: ${W(nieuw).t}</button>`}${doen?`<button class="knop vol ${nieuw<0?'':'rand tussen'}" data-ga="herhalen">Herhaal wat klaarstaat</button>`:''}<div class="onder rijtje"><button class="stil" data-ga="venster-${s.inst.raam+1}">Bekijk je raam</button><button class="stil" data-ga="tocht">Bekijk je tocht</button></div>`;return}
+  const i=nu?+s.nu:vol, v=V[i], bijO=O&&ondReeks(O).includes(i);
+  const waar=bijO?`<br>${O.boek?'':'Onderwerp '}<button class="stil inregel" data-ga="${naarOnd(O)}">${ondNaam(O)}</button>, stuk ${ondReeks(O).indexOf(i)+1} van ${O.w.length}`:!alleAf()?'':`<br>${v.boek&&nieuwBoek(i)&&!s.half[i]&&!W(raamVan(i)).half?`Begin van ${hetBoek(i)}${metBoek(i)?`, ${stukkenVan(i).length} stukken`:''}`:metBoek(i)?inBoek(i):`${W(raamVan(i)).t}, <span class="nb">${nrVan(i)} van ${tel(raamVan(i))}</span>`}. <button class="stil inregel" data-ga="tocht">Bekijk je tocht</button>`; // tot je eerste ruitje af is, blijft dit rustig
+  const eerder=s.half[i]||isAf(i)?0:Math.min(2,teDoen().length);
+  main.innerHTML=kwijt()+gemeld+raam(i,deelVan(i))+`<h1>${v.t}</h1><p class="meta">${plaats(i)}, ${duur(i)}${waar}</p><p class="kern">${v.kern}</p>
+    <button class="knop vol" data-start="${i}" ${bijO?metO:''}>${s.half[i]?'Ga verder'+waarBen(i):'Begin'}</button>${eerder?`<p class="vs vooraan">Eerst ${eerder===1?'een korte vraag':'twee korte vragen'} over wat je al las.</p>`:''}${zwaarBij(i)}
+    ${bijO&&volgende()>=0?`<button class="stil over" data-raam="${s.inst.raam}">Liever ${aantalAf(s.inst.raam)?'verder met':'beginnen met'} ${W().t}</button>`:'<button class="stil over" data-ga="ontdek">Of kies je eigen pad</button>'}${!bijO&&s.inst.vorig!==undefined&&s.inst.vorig!==s.inst.raam&&volgende(s.inst.vorig)>=0?`<button class="stil over" data-raam="${s.inst.vorig}">Terug naar ${W(s.inst.vorig).t}</button>`:''}${alleAf()||s.half[i]||s.inst.raam?slaKnop(i):''}${bijO?'':plekHtml(i)}
+    ${alleAf()?'':'<p class="maand">Dit ruitje is nog donker. Het licht op terwijl je leest. <button class="stil inregel" data-doe="glas">Hoe werkt het glas?</button></p>'}`};
+
+// ---------- welkom en onderwerpen ----------
+const WELKOM=16; // de vader die rent
+const toonWelkom=terug=>{main.className='vandaag welkom';const net=!rustig();
+  main.innerHTML=`${terug?`<button class="stil terug" data-ga="instellingen">${pijl}Instellingen</button>`:''}<p class="merk"><b>Glas in Woord</b> Elke dag een stuk uit de Bijbel</p>${raam(WELKOM,1,net?0:1)}<h1>Oude verhalen, herkenbare vragen</h1>
+  <p class="kern">Over verdriet en hoop, ruzie en vergeving, twijfel en vertrouwen. De Bijbel vertelt over mensen zoals jij en ik, en over God.</p>
+  <p class="kern">Lees elke dag een kort stuk en ontdek wat het jou te zeggen heeft. Of je hem nu goed kent of nog nooit hebt geopend.</p>
+  <div class="onder">${terug?'<button class="knop vol" data-ga="vandaag">Naar Vandaag</button>':'<button class="knop vol" data-start="0">Begin bij het begin</button>'}<button class="knop vol rand" data-doe="kies">Kies wat bij je past</button>${window.opTelefoon?.()||''}</div>`;
+  if(net)setTimeout(()=>main.querySelectorAll('.boog .sch').forEach(e=>e.classList.add('aan')),350)};
+// drie paden, elk met een eigen stukje glas
+const glasplaat=t=>`<svg viewBox="0 0 100 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${t}</svg>`, vl=(d,k)=>`<path d="${d}" fill="${k}"/>`;
+const boogje=(x,y,k,k2)=>vl(`M${x} ${y}V${y-20}Q${x} ${y-33} ${x+13} ${y-33}Q${x+26} ${y-33} ${x+26} ${y-20}V${y}Z`,k)+vl(`M${x+13} ${y-33}Q${x+26} ${y-33} ${x+26} ${y-20}V${y}H${x+13}Z`,k2);
+const PADGLAS={
+tocht:glasplaat(vl('M0 0H100V120H0Z','#2446a8')+vl('M0 0H46L0 40Z','#7fb6e6')+vl('M46 0H100V34Z','#4a63c9')+vl('M0 78L100 58V120H0Z','#2f8f6b')+vl('M0 100L100 84V120H0Z','#8ccf6a')+'<path d="M16 124C18 100 84 108 80 84S26 78 28 58 74 50 72 24" fill="none" stroke="#0b1517" stroke-width="15"/><path d="M16 124C18 100 84 108 80 84S26 78 28 58 74 50 72 24" fill="none" stroke="#f6bd23" stroke-width="8"/>'+boogje(56,36,'#fff3c4','#f6bd23')+boogje(10,70,'#e98fa6','#c93f4f')+boogje(66,98,'#ef7d3c','#f6bd23')),
+ond:R.teken(101,1).replace('<svg','<svg preserveAspectRatio="xMidYMid slice"'),
+boek:glasplaat(['#5b3f9e','#8a63c9','#2446a8','#5b3f9e','#8a63c9','#2446a8','#5b3f9e'].map((k,n)=>{const h=a=>`${50+140*Math.cos(a)} ${66+140*Math.sin(a)}`,a=-Math.PI+n*Math.PI/7;return vl(`M50 66L${h(a)}L${h(a+Math.PI/7)}Z`,k)}).join('')+vl('M0 66H100V120H0Z','#8f4a2b')+'<circle cx="50" cy="34" r="12" fill="#f6bd23"/>'+vl('M50 62Q30 48 8 56V96Q30 88 50 102Z','#fff3c4')+vl('M50 62Q70 48 92 56V96Q70 88 50 102Z','#f1f6f3')+'<path d="M17 67Q30 63 41 70M17 78Q30 74 41 81M59 70Q70 63 83 67M59 81Q70 74 83 78" fill="none"/>')};
+const toonOntdek=()=>{main.className='groot ontdek';const n=nuEt(),o=ondVan(s.inst.ond),bezig=o&&ondVolg(o)>=0,hier=etAf(0)||inEt(n).some(g=>g>=0&&(bezigIn(g)||aantalAf(g))),elders=!hier&&!o&&bezigIn(s.inst.raam);
+  const rij=(ga,g,t,p,nu)=>`<button data-ga="${ga}"><span class="glas3">${PADGLAS[g]}</span><span class="tekst3"><b>${t}</b><span>${p}</span>${nu?`<small>${nu}</small>`:''}</span></button>`;
+  main.innerHTML=`<h1>Kies je eigen pad</h1><p class="kern">Er zijn drie wegen door de Bijbel. Wisselen mag altijd.</p>
+  <div class="paden ${s.inst.maat>1?'ruim':''}">${rij('tocht','tocht','Maak een tocht','Eerst het hele verhaal in het kort, dan stap voor stap verder. Goed als je niet weet waar je moet beginnen.',tochtAf()?'Je hebt de hele tocht gelezen':hier?`Je bent bij deel ${n+1} van ${TO.length}: ${TO[n].t}`:elders?`Je leest nu in ${W().t}`:'')}${rij('onderwerpen','ond','Kies een onderwerp','Ontdek wat er in de Bijbel staat over verdriet, hoop, ruzie of iets anders wat je bezighoudt.',bezig&&!o.boek?`Je leest ${ondWoord(o)}, ${ondAf(o)} van ${o.w.length}`:'')}${rij('boeken','boek','Kies een Bijbelboek','Lees een boek waar je nieuwsgierig naar bent, zoals Ruth, Markus of Job.',bezig&&o.boek?`Je leest ${ondWoord(o)}, ${ondAf(o)} van ${o.w.length}`:'')}</div>${zoekKnop}
+  <h2>Zo lees je een stuk</h2><p class="kern">Je begint met een vraag en leest dan de tekst. Daarna krijg je wat uitleg, en een vraag om over na te denken. Zo ben je in zeven tot negen minuten klaar.</p><p class="kern">Bij elke stap komt er licht in een ruitje van glas. <button class="stil inregel" data-ga="hulp">Hoe werkt de app?</button></p>
+  <h2>Wat je nog meer vindt</h2><ul class="delen wijzer"><li><button data-ga="vandaag"><span>Vandaag<small>Hier staat altijd je volgende stuk klaar.</small></span>${pijlR}</button></li><li><button data-ga="onthouden"><span>Onthouden<small>Korte vragen over wat je las, en wat je zelf opschreef.</small></span>${pijlR}</button></li></ul>`};
+// alle Bijbelboeken waar al stukken van zijn
+const toonBoeken=()=>{main.className='groot boeken';const L=nt=>BOEK.filter(b=>!!b.nt===nt),kop=b=>window.BOEKGROEPEN[b.k],kort=b=>b.w.length>1?heelBoek(b)?` Helemaal, in ${b.w.length} stukken.`:'':heelBoek(b)?' In één keer uit.':' Nu nog 1 stuk.',spring=nt=>`<p class="spring">${L(nt).filter(kop).map(b=>`<button class="stil" data-spring="groep-${b.k}">${kop(b)}</button>`).join('')}</p>`;
+  const lijst=nt=>`<ul class="delen wijzer">${L(nt).map(b=>`${kop(b)?`</ul><h3 id="groep-${b.k}" tabindex="-1">${kop(b)}</h3><ul class="delen wijzer">`:''}<li><button data-ga="boek-${b.k}"><span>${b.t}<small>${b.z}${kort(b)}</small>${ondAf(b)?`<small class="goud">${ondAf(b)} van ${b.w.length} gelezen</small>`:''}</span>${pijlR}</button></li>`).join('')}</ul>`.replace('<ul class="delen wijzer"></ul>','')+`${(L=>L.length?`<h3 class="later">Komt nog</h3><p class="meta">${rijtje(L.map(x=>x.replace(' ','\u00a0')))}.</p>`:'')(window.BOEKEN_LATER[+nt])}`;
+  main.innerHTML=`<button class="stil terug" data-ga="ontdek">${pijl}Ontdek</button><h1>Kies een Bijbelboek</h1><p class="meta">In deze Bijbel staan 66 boeken. ${BOEK.length===66?'Uit elk boek kun je hier lezen: soms een paar stukken, soms het hele boek':`In ${BOEK.length} daarvan kun je hier al lezen`}.</p><p class="spring"><button class="stil" data-spring="oud">Oude Testament</button><button class="stil" data-spring="nieuw">Nieuwe Testament</button></p>${zoekKnop}
+  <h2>Goed om mee te beginnen</h2><div class="ondraster">${['bruth','bmarkus'].map(ondVan).map(b=>`<button data-ga="boek-${b.k}"><span class="boog" aria-hidden="true">${R.teken(b.w[0][0],1)}</span><b>${b.t}</b><i>${b.z}</i></button>`).join('')}</div>
+  <h2 id="oud" tabindex="-1">Oude Testament</h2><p class="meta">Het verhaal van God en het volk Israël, van voor Jezus.</p>${spring(false)}${lijst(false)}
+  <h2 id="nieuw" tabindex="-1">Nieuwe Testament</h2><p class="meta">Het leven van Jezus, en de brieven van de eerste christenen.</p>${spring(true)}${lijst(true)}`};
+// elk onderwerp is een eigen boograam, met een tekening uit de app (veld b)
+const toonOnderwerpen=()=>{main.className='groot onderwerpen';
+  main.innerHTML=`<button class="stil terug" data-ga="${ondTerug}">${pijl}${naam(ondTerug)}</button><h1>Wat staat er in de Bijbel over…</h1><p class="meta">Kies een woord. Je krijgt acht stukken uit de hele Bijbel.</p>
+  ${window.ONDGROEPEN.map(([kop,K])=>`<h2>${kop}</h2><div class="ondraster">${K.map(ondVan).map(o=>`<button data-ga="onderwerp-${o.k}"><span class="boog" aria-hidden="true">${R.teken(o.b,1)}</span><b>${o.t}</b>${ondAf(o)?`<small>${ondAf(o)} van ${o.w.length} gelezen</small>`:''}</button>`).join('')}</div>`).join('')}
+  <p class="meta">Liever een heel Bijbelboek? <button class="stil inregel" data-ga="boeken">Bekijk de boeken</button></p>`};
+const stukRij=([i,w])=>`<li><button data-ga="verhaal-${i+1}"><span class="miniruit" aria-hidden="true">${R.teken(i,isAf(i)?1:deelVan(i))}</span><span>${V[i].t}${w?`<small>${w}</small>`:''}<small class="ref">${plaats(i)}, ${isAf(i)?'gelezen':isOver(i)?'overgeslagen':s.half[i]?'nu bezig':`${minuten(i)} minuten`}</small></span></button></li>`;
+// een lang boek krijgt tussenkoppen: de groepen uit het raam (Jakob, Jozef, ...)
+// een stuk uit raam 1 of 2 heeft daar een eigen groepsnaam, en krijgt hier de kop van het stuk ervoor; bij BIJVOLGENDE die van het stuk erna
+const BIJVOLGENDE=new Set([10,21,27,36,38]), kopVan=(L,n)=>{let j=n;while(L[j]&&L[j][0]<42)j+=BIJVOLGENDE.has(L[n][0])?1:-1;return V[(L[j]||L[n])[0]].d};
+const groepen=o=>{const koppen=new Set(o.w.map((_,n)=>kopVan(o.w,n)));if(!o.boek||o.w.length<12||koppen.size<2)return[['',o.w]];const uit=[];for(const [n,w] of o.w.entries()){const d=kopVan(o.w,n);if(uit.at(-1)?.[0]!==d)uit.push([d,[]]);uit.at(-1)[1].push(w)}return uit};
+const toonOnderwerp=o=>{main.className='groot onderwerp';const v=ondVolg(o),L=ondReeks(o),al=L.some(i=>s.half[i]||isAf(i));
+  main.innerHTML=`<button class="stil terug" data-ga="${o.boek?'boeken':'onderwerpen'}">${pijl}${o.boek?'Bijbelboeken':'Onderwerpen'}</button><h1>${o.t}</h1><p class="kern">${o.over}</p>${o.zwaar?'<p class="meta">Gaat het echt niet goed met je? <a class="stil inregel" href="tel:113">Bel 113</a>, dag en nacht.</p>':''}
+  ${v<0?`<p class="meta">${o.w.length===1?(heelBoek(o)?'Je hebt het hele boek gelezen.':'Je hebt dit stuk gelezen.'):ondAf(o)<o.w.length?`Je hebt ${ondAf(o)} van de ${o.w.length} stukken gelezen. De rest heb je overgeslagen.`:`Je hebt alle ${aantalO(o)} ${o.boek?'':'de '}stukken gelezen.`} Teruglezen kan altijd.</p>`:`<button class="knop vol" data-start="${v}" data-ond="${o.k}">${al?'Lees verder met':'Begin met'} ‘${V[v].t}’</button>`}
+  <div class="lijst"><h2>${!o.boek?'De acht stukken':heelBoek(o)?`Het hele boek, in ${o.w.length===1?'één stuk':`${o.w.length} stukken`}`:o.w.length===1?'Eén stuk uit dit boek':`Een keuze van ${o.w.length} stukken`}</h2>${groepen(o).map(([kop,L])=>`${kop?`<h3>${kop}</h3>`:''}<ol>${L.map(stukRij).join('')}</ol>`).join('')}</div>${o.boek&&o.w.length===1&&!heelBoek(o)?`<p class="kern">Er komt later meer uit ${o.t}. <button class="stil inregel" data-ga="boeken">Bekijk de andere boeken</button></p>`:''}${o.zwaar?hulp:''}`};
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-spring]');if(b){const k=document.getElementById(b.dataset.spring);k.focus({preventScroll:true});k.scrollIntoView({block:'start'})}});
+
+// het grote raam met alle delen; een tekening blijft bewaard zolang er niets veranderd is
+GR.zet(t=>{const g=raamOp(t);return g<0?0:aantalAf(g)},t=>{const g=raamOp(t);return g>=0&&(etVan(g)<=nuEt()||bezigIn(g)||aantalAf(g)>0)},t=>G[s.inst.raam].t===t&&aantalAf(s.inst.raam)<tel(s.inst.raam));
+const doeken={}, doekVoor=(naam,css,teken)=>{const k=[Math.round(css),s.inst.raam,...G.map((_,g)=>aantalAf(g))].join(),o=doeken[naam];if(o?.k===k)return o;const c=document.createElement('canvas');c.setAttribute('role','img');return doeken[naam]={k,c,r:teken(c,css)}};
+const openIn=p=>GR.P[p].w.map(w=>raamOp(w[0])).filter(g=>g>=0), naarDeel=p=>p?`deel-${p+1}`:'venster-1';
+const standVan=g=>{const a=aantalAf(g);return volgende(g)<0?(a===tel(g)?'gelezen':`${a} van ${tel(g)} gelezen, de rest overgeslagen`):(a?`${a} van ${tel(g)} gelezen`:g===0?'goed om mee te beginnen':'nog niet begonnen')+(g===s.inst.raam&&(a||reeks(g).some(i=>s.half[i]))?', nu bezig':'')};
+const nuIn=g=>B()&&raamVan(+s.nu)===g?+s.nu:volgende(g); // waar je in dit raam verder gaat
+const leesKnop=(g,naam)=>{const i=nuIn(g),al=aantalAf(g)||s.half[i];return i<0?'':`<button class="knop vol lees" data-start="${i}">${naam?`<span>${al?'Lees verder in':'Begin met'} ${W(g).t}<small>‘${V[i].t}’</small></span>`:`${al?'Lees verder met':'Begin met'} ‘${V[i].t}’`}</button>`};
+const raamRijen=L=>`<ul class="delen">${L.map(g=>{const i=reeks(g).filter(isAf).pop()??nuIn(g);return `<li><button data-ga="venster-${g+1}"><span class="miniruit" aria-hidden="true">${R.teken(i,isAf(i)?1:deelVan(i))}</span><span>${W(g).t}<small>${standVan(g)}</small></span>${pijlR}</button></li>`}).join('')}</ul>`;
+const toonGroot=()=>{main.className='groot';const P=GR.P,n=alleAf(),g=s.inst.raam,ander=anderRaam(),mee=opVolgorde().filter(bezigIn),stukken=`${n} ${n===1?'stuk':'stukken'} gelezen`;
+  const vlak=(p,x,y,w,h)=>`<i data-ga="${naarDeel(p)}" style="left:${x/4}%;top:${y/7.56}%;width:${w/4}%;height:${h/7.56}%"></i>`;
+  main.innerHTML=`<button class="stil terug" data-ga="tocht">${pijl}Je tocht</button><h1>Het grote raam</h1><p class="meta">${ander<0?`Alle ${G.length} ramen geven licht. Je kunt elk stuk opnieuw lezen.`:n?`${stukken}. Het donkerste glas komt later op je tocht. Tik op het glas.`:'Elk stuk dat je leest, geeft licht. Tik op het glas.'}</p>
+  <div class="doek">${vlak(6,112,72,176,176)}${GR.LAN.map(L=>vlak(L.p,L.x-2,L.t+(L.t>200?0:10),L.w+4,L.b-L.t-8)).join('')}${vlak(0,19,642,362,68)}</div>
+  ${volgende(g)>=0?leesKnop(g):ander>=0?leesKnop(ander):''}
+  ${mee.length?`<h2>Waar je bezig bent</h2>${raamRijen(mee)}`:''}
+  <h2>De hele Bijbel</h2><p class="meta">Het grote raam heeft zeven vakken. Samen zijn dat alle ${G.length} ramen, met alle boeken van de Bijbel. <button class="stil inregel" data-doe="glas">Hoe werkt het glas?</button></p>
+  <ul class="delen">${P.map((d,p)=>{const o=openIn(p).length,k=d.w.length-o;return `<li><button data-ga="${naarDeel(p)}" class="${o?'':'later'}" style="--k:${d.k}"><i></i><span>${d.n}<small>${!o?(k===1?'komt nog':`${k} ramen, komen nog`):k?`${o} ${o===1?'raam':'ramen'} te lezen, ${k} ${k===1?'komt':'komen'} nog`:`${o} ${o===1?'raam':'ramen'} te lezen`}</small></span>${o?pijlR:''}</button></li>`}).join('')}</ul>`;
+  const d=main.querySelector('.doek'),c=doekVoor('groot',d.clientWidth,GR.groot).c;c.setAttribute('aria-label',`Het grote raam: ${stukken}${volgende(g)<0?'':`, nu bezig in ${W(g).t}`}`);d.prepend(c)};
+// ---------- de tocht ----------
+const PLAAT=Object.fromEntries(GR.P.flatMap(d=>d.w)), aantalW=['nul','één','twee','drie','vier','vijf'];
+const etStand=n=>{const L=inEt(n),k=L.filter(g=>g>=0&&volgende(g)<0).length;return etAf(n)?'gelezen':L.some(g=>g>=0&&aantalAf(g))?(k?`${aantalW[k]} van de vijf ramen af`:'al iets in gelezen'):L.every(g=>g<0)?'wordt nog gemaakt':'nog niet begonnen'};
+const vijf=n=>`<div class="vijf" aria-hidden="true">${TO[n].w.map(([t])=>`<span class="halte">${R.teken(PLAAT[t],1)}</span>`).join('')}</div>`;
+const pad=(n,uitleg)=>{const nu=n===nuEt()?halte(n):-1;return `<ol class="pad">${TO[n].w.map(([t,w])=>{const g=raamOp(t),a=g<0?0:aantalAf(g),hier=g>=0&&g===nu,af=g>=0&&volgende(g)<0,bin=`<span class="halte" aria-hidden="true">${R.teken(PLAAT[t],g<0?0:a/tel(g))}</span><span class="bij"><b>${t}</b><small>${g<0?'wordt nog gemaakt':af?`${vink}${a===tel(g)?'gelezen':`${a} van ${tel(g)} gelezen, de rest overgeslagen`}`:hier?(bezigIn(g)?`${eigenRaam()>=0&&etVan(eigenRaam())!==n?'Hier ga je verder op je tocht':'Hier ben je'}, ${a} van ${tel(g)} gelezen`:'Hier begin je'):a?`${a} van ${tel(g)} gelezen`:'nog niet begonnen'}</small>${uitleg||hier?`<small class="waarom">${w}</small>`:''}</span>`;
+  return `<li class="${hier?'hier':af?'af':g<0?'later':''}" data-deel="${g<0||!a?0:Math.max(.07,a/tel(g))}">${g<0?`<div>${bin}</div>`:`<button data-ga="venster-${g+1}" ${hier?'aria-current="step"':''}>${bin}</button>`}</li>`}).join('')}</ol>`};
+// de weg tussen de haltes: een loden lijn die goud wordt naarmate je het raam ervoor leest
+const tekenPad=()=>main.querySelectorAll('.pad').forEach(o=>{o.querySelector(':scope>svg')?.remove();const b=o.getBoundingClientRect(),L=[...o.querySelectorAll(':scope>li')],m=L.map(l=>{const q=l.querySelector('.halte').getBoundingClientRect(),r=l.getBoundingClientRect();return[q.left-b.left+q.width/2,q.top-b.top+q.height/2,r.bottom-b.top]});
+  const f=x=>x.toFixed(1),lijnen=m.slice(1).map(([x2,y2],i)=>{const [x1,y1,o]=m[i],z=x2>x1?16:-16;return[`M${f(x1)} ${f(y1)}V${f(o-16)}Q${f(x1)} ${f(o)} ${f(x1+z)} ${f(o)}H${f(x2-z)}Q${f(x2)} ${f(o)} ${f(x2)} ${f(o+16)}V${f(y2)}`,+L[i].dataset.deel]});
+  o.insertAdjacentHTML('beforeend',`<svg aria-hidden="true" width="${f(b.width)}" height="${f(b.height)}">${lijnen.map(l=>`<path d="${l[0]}"/>`).join('')}${lijnen.map(l=>l[1]?`<path class="licht" pathLength="1" stroke-dasharray="${l[1]} 2" d="${l[0]}"/>`:'').join('')}</svg>`)});
+addEventListener('resize',()=>tekenPad());document.fonts?.ready.then(()=>tekenPad());
+const etRij=n=>`<li><button data-ga="etappe-${n+1}" class="${n>nuEt()?'later':''}"><span class="nr">${etAf(n)?vink:n+1}</span><span>${TO[n].t}<small>${n===nuEt()&&!etAf(n)?'hier ben je, ':''}${etStand(n)}</small></span>${pijlR}</button></li>`;
+// wat je nu kunt doen: eerst je eigen keuze, dan de route
+const actie=n=>{const h=halte(n),zelf=eigenRaam(),buiten=zelf>=0&&etVan(zelf)!==n,na=buiten?zelf:anderRaam(),mist=inEt(n).filter(g=>g<0).length;
+  if(h>=0)return buiten?leesKnop(zelf,1)+`<button class="stil over" data-start="${nuIn(h)}">Of verder op de tocht: ${W(h).t}</button>`:leesKnop(h,1);
+  return `<p class="kern">${etAf(n)?'Je hebt de hele tocht gelezen.':`${mist===TO[n].w.length?'De ramen van dit deel worden nog gemaakt.':`Wat er al is van dit deel, heb je gelezen. ${mist===1?'Eén raam wordt':'De andere ramen worden'} nog gemaakt.`}${na>=0?` Intussen kun je ${bezigIn(na)?'verder in':'beginnen met'} ${W(na).t}.`:''}`}</p>${na>=0?leesKnop(na,1):`<button class="knop vol" data-ga="venster">Kies een raam om opnieuw te lezen</button>`}`};
+let allesOpen=false;
+const toonTocht=()=>{main.className='groot tocht';const n=nuEt(),buiten=opVolgorde().filter(g=>bezigIn(g)&&etVan(g)!==n&&g!==eigenRaam());
+  main.innerHTML=`<button class="stil terug" data-ga="ontdek">${pijl}Ontdek</button><h1>Je tocht door de Bijbel</h1>${tochtAf()?`<p class="kern">Je hebt de hele tocht gelezen: ${alleAf()} stukken, uit alle 66 Bijbelboeken. Bij elk deel kun je terugkijken op de lijnen tussen de ramen.</p><button class="knop vol" data-ga="venster">Bekijk het grote raam</button><ul class="delen etappes">${TO.map((_,i)=>etRij(i)).join('')}</ul>`:`<p class="meta">Eerst lees je het hele verhaal in het kort. Daarna ga je in zeven delen steeds verder de Bijbel in. De volgorde is een voorstel: je mag altijd zelf kiezen.</p><p class="deelnr">Deel ${n+1} van ${TO.length}</p><h2 class="deelnaam">${TO[n].t}</h2><p class="meta">${TO[n].over}</p>
+  ${actie(n)}
+  ${ondVan(s.inst.ond)&&ondVolg(ondVan(s.inst.ond))>=0?`<p class="meta">Je leest nu ook ${ondVan(s.inst.ond).boek?'uit':'over'} <button class="stil inregel" data-ga="${naarOnd(ondVan(s.inst.ond))}">${ondNaam(ondVan(s.inst.ond))}</button>. Je tocht blijft gewoon staan.</p>`:''}
+  ${pad(n)}
+  ${buiten.length?`<h2>Ook bezig</h2>${raamRijen(buiten)}`:''}
+  ${n+1<TO.length?`<h2>Hierna</h2><ul class="delen etappes">${etRij(n+1)}</ul>`:''}
+  <details class="alles" ${allesOpen?'open':''}><summary>Alle zeven delen</summary><ul class="delen etappes">${TO.map((_,i)=>etRij(i)).join('')}</ul></details>`}
+  <h2>Liever zelf kiezen?</h2><button class="knop vol rand tussen" data-ga="onderwerpen">Kies een onderwerp</button><button class="knop vol rand tussen" data-ga="boeken">Kies een Bijbelboek</button><button class="stil over" data-ga="venster">Of kijk in het grote raam</button>`;tekenPad()};
+const toonEtappe=n=>{main.className='groot tocht';const e=TO[n],af=etAf(n),k=af&&e.klaar,er=e.w.map(w=>w[0]).filter(t=>raamOp(t)>=0);
+  main.innerHTML=`<button class="stil terug" data-ga="tocht">${pijl}Je tocht</button><h1>${e.t}</h1><p class="meta">Deel ${n+1} van ${TO.length}${af?', gelezen':n===nuEt()?', hier ben je':''}. ${e.over}</p>
+  ${k?`<h2>Ontdek de lijnen</h2><p class="diep">${k.tekst}</p><div class="banden">${k.lijnen.map(([a,b,t,refs,vraag,zwaar])=>`<div class="band lijnband"><div class="duo" aria-hidden="true"><span class="miniruit">${R.teken(PLAAT[a],1)}</span><i></i><span class="miniruit">${R.teken(PLAAT[b],1)}</span></div><small class="duonaam">${a}<br>${b}</small><p>${vraag}</p><details class="onthul"><summary>Laat zien</summary><p>${t}</p>${zwaar?hulp:''}${refs.map(r=>verwijs(0,r,'Lees '+r)).join('')}</details></div>`).join('')}</div>${n+1<TO.length?(inEt(n+1).some(g=>g>=0)?`<button class="knop vol" data-ga="tocht">Bekijk deel ${n+2}: ${TO[n+1].t}</button>`:`<p class="meta">Deel ${n+2}, ${TO[n+1].t}, wordt nog gemaakt.</p><button class="stil" data-ga="etappe-${n+2}">Kijk alvast</button>`):anderRaam()<0?`<p class="kern">Je hebt de hele tocht gelezen, met stukken uit alle 66 Bijbelboeken. Er staat nog veel meer in de Bijbel zelf, en alles hier mag je opnieuw lezen.</p><button class="knop vol" data-ga="venster">Kies een raam om opnieuw te lezen</button>`:''}<h2>De vijf ramen</h2>`:n<=nuEt()?actie(n):`<p class="meta">${er.length?'Dit deel komt later op je tocht, maar je mag er nu al in lezen.':'De ramen van dit deel worden nog gemaakt.'}</p>`}
+  ${pad(n,true)}`;tekenPad()};
+const toonDeel=p=>{main.className='groot';const q=GR.P[p],o=openIn(p),k=q.w.length-o.length;
+  main.innerHTML=`<button class="stil terug" data-ga="venster">${pijl}Het grote raam</button><h1>${q.n}</h1><p class="meta">${p===6&&!o.length?'De roos boven in het raam, voor het laatste bijbelboek. Dit raam komt nog.':o.length?(k?`${o.length} ${o.length===1?'raam':'ramen'} te lezen, ${k} ${k===1?'komt':'komen'} nog.`:o.every(g=>volgende(g)<0)?(o.length===1?'Je hebt dit raam gelezen.':'Je hebt al deze ramen gelezen.'):o.length===1?'Dit raam kun je lezen.':'Je kunt alle ramen lezen.'):`Deze ${k} ramen komen nog.`}</p>${o.length?raamRijen(o):''}${p===6?`${o.length?`<button class="roos" data-ga="venster-${o[0]+1}"></button>`:'<div class="roos"></div>'}${o.length?'':`<p class="meta">In De grote lijn lees je al een stuk uit Openbaring.</p><button class="knop vol rand tussen" data-ga="verhaal-21">Bekijk: ${V[20].t}</button>`}`:'<div class="paar"></div>'}`;
+  const v=main.querySelector('.roos,.paar'),{c,r}=doekVoor('d'+p,p===6?v.clientWidth:v.clientWidth*.42,(c,b)=>GR.een(c,b,p));c.setAttribute('aria-label',`${q.n}, gebrandschilderd glas`);v.append(c);
+  if(r)v.insertAdjacentHTML('beforeend',q.w.map(([n],i)=>{const g=raamOp(n),stijl=`style="top:${r[i]*100}%;height:${(r[0]-r[1])*100}%"`;return g<0?`<div ${stijl}><span>${n}<small>komt nog</small></span></div>`:`<button data-ga="venster-${g+1}" ${stijl}><span>${n}<small>${standVan(g)}</small></span>${pijlR}</button>`}).reverse().join(''));
+  // passen de namen niet naast het glas (grote letters), dan staan ze alleen in de lijst erboven
+  const N=[...v.querySelectorAll(':scope>button,:scope>div')].map(e=>e.querySelector('span')?.getBoundingClientRect()).filter(Boolean).sort((a,b)=>a.top-b.top);if(o.length&&N.some((x,n)=>n&&x.top<N[n-1].bottom+2))v.classList.add('krap')};
+
+// waarom een stuk in dit raam staat; niet als je uit een onderwerp of Bijbelboek komt, want daar geldt een andere volgorde
+// de regel komt met het raam mee: is dat er nog niet, dan vult vulPlek hem in zodra het binnen is, en hoeft het scherm niet te wachten
+const plekHtml=i=>window.UITLEG[raamVan(i)]?`<div class="waarhier" ${V[i].plek?'':'hidden'}><h2>${alleAf()||i?'Waarom dit stuk in dit raam staat':'Waarom je hiermee begint'}</h2><p data-plek="${i}">${V[i].plek||''}</p></div>`:'';
+const vulPlek=()=>main.querySelectorAll('[data-plek]:empty').forEach(e=>{const p=V[e.dataset.plek].plek;if(p){e.textContent=p;e.closest('.waarhier')?.removeAttribute('hidden')}});
+const toonVenster=(g=s.inst.raam)=>{const w=W(g), u=window.UITLEG[g], eigen=g===s.inst.raam, vol=eigen&&B()&&raamVan(+s.nu)===g?+s.nu:volgende(g), L=reeks(g), rijen=Math.ceil(L.length/3);main.className='heelraam';
+  const licht=i=>isAf(i)?1:deelVan(i);
+  main.innerHTML=`<button class="stil terug" data-ga="${vanaf}">${pijl}${heetPlek(vanaf)}</button><h1>${w.t}</h1><p class="meta">${aantalAf(g)} van de ${L.length} ${meer(g)} gelezen${eigen&&volgende(g)>=0&&(aantalAf(g)||B())?', nu bezig':''}</p>
+  ${u?`<p class="kern">${u.kort}</p>`:''}${leesKnop(g)}${u?`<details class="zozit"><summary>Zo zit dit raam in elkaar</summary>${u.meer.map(([a,b])=>`<h2>${a}</h2><p>${b}</p>`).join('')}</details>`:''}${eigen||nuIn(g)<0?'':'<p class="meta">Begin je hier, dan gaat Vandaag ook verder in dit raam.</p>'}
+  <div class="venster"><div class="kop">${R.top(aantalAf(g)/L.length,g)}</div>${L.map((i,p)=>`<button data-ga="verhaal-${i+1}" class="${eigen&&i===vol?'nu':''}" style="grid-area:${rijen+1-Math.floor(p/3)}/${p%3+1}" aria-label="${p+1}. ${V[i].t}, ${plaatsKaal(i)}${isAf(i)?', gelezen':isOver(i)?', overgeslagen':eigen&&i===vol?', nu aan de beurt':''}">${R.teken(i,licht(i))}</button>`).join('')}</div>
+  <p class="meta midden">${u?'':w.over+' '}Je leest van onder naar boven${w.boeken?(b=>`: onderaan ${b[0]}, ${b.slice(1,-1).map(x=>`dan ${x}, `).join('')}bovenaan ${b[b.length-1]}`)([...new Set(L.map(i=>V[i].d))]):''}. ${vol<0?(aantalAf(g)===L.length?'Alle ruitjes geven licht.':'De donkere ruitjes heb je overgeslagen.'):eigen?`Nu aan de beurt: ${V[vol].t}${/[?!]$/.test(V[vol].t)?"":"."}`:''} Tik op een ruitje om het stuk te zien. <button class="stil inregel" data-doe="glas">Hoe werkt het glas?</button></p>
+  <div class="blok lijst${u?' metplek':''}"><h2>Alle stukken, van begin tot eind</h2>${(D=>D.map(d=>{const K=L.filter(i=>V[i].d===d),n=K.filter(isAf).length;return `<details class="groep" ${D.length<2||K.includes(vol<0?L[0]:vol)?'open':''}><summary><h3>${d}${!g&&WIE[d]?`<span class="wie">${WIE[d]}</span>`:''}</h3><small>${n===K.length?`${vink}${w.boeken?'Boek uit':'gelezen'}`:n?`${n} van de ${K.length} gelezen`:K.length===1?'1 stuk':K.length+' stukken'}</small></summary>${w.boeken||meerBoeken(g)&&K.some(i=>V[i].boek)?`<details class="overdit"><summary>Over ${w.brieven?'deze brief':'dit boek'}</summary><div class="overboek">${boekHtml(K[0]).replace(/h3>/g,'h4>')}</div></details>`:''}<ol>${K.map(i=>`<li><button data-ga="verhaal-${i+1}"><span class="miniruit" aria-hidden="true">${R.teken(i,licht(i))}</span><span>${V[i].t}<small>${plaats(i)}${isAf(i)?', gelezen':isOver(i)?', overgeslagen':''}</small>${u?`<small class="plek" data-plek="${i}">${V[i].plek||''}</small>`:''}</span></button></li>`).join('')}</ol></details>`}).join(''))([...new Set(L.map(i=>V[i].d))])}</div>`};
+
+const WIE={'De aartsvaders':'Abraham en zijn familie','De uittocht':'Weg uit Egypte, met Mozes','De ballingschap':'Weggevoerd naar Babel'};
+const toonVerhaal=i=>{const v=V[i],af=isAf(i),o=ondVan(uitOnd),bij=o&&ondReeks(o).includes(i),mee=bij?`data-ond="${o.k}"`:'';main.className='vandaag';
+  main.innerHTML=`<button class="stil terug" data-ga="${uitPlek?uitPlek:bij?naarOnd(o):`venster-${raamVan(i)+1}`}">${pijl}${uitPlek?heetPlek(uitPlek):bij?ondNaam(o):W(raamVan(i)).t}</button>${raam(i,af?1:deelVan(i))}
+  <h1>${v.t}</h1><p class="meta">${plaats(i)}${metBoek(i)?`<br>${inBoek(i,1)}`:G[raamVan(i)].psalmen?`, ruitje ${nrVan(i)} van ${tel(raamVan(i))}`:`, ${ruitje(i)}`}${af?'':`<br>${isOver(i)?'Overgeslagen. Lezen kan altijd nog':duur(i).replace(/^./,c=>c.toUpperCase())}`}</p><p class="kern">${v.kern}</p>
+  ${af&&!s.half[i]?`<details class="alstekst"><summary class="knop vol">Lees de tekst</summary><div class="tekst">${alineas(i)}</div></details><button class="knop vol rand" data-start="${i}">Doe dit stuk opnieuw</button>`:`<button class="knop vol" data-start="${i}" ${mee}>${s.half[i]?'Ga verder'+waarBen(i):'Begin'}</button>${!bij&&eigenRaam()>=0&&raamVan(i)!==s.inst.raam?`<p class="vs vooraan">Begin je hier, dan gaat Vandaag verder in ${W(raamVan(i)).t}. ${W().t} blijft bewaard.</p>`:''}${zwaarBij(i)}${slaKnop(i)}`}${vastKnop(i)}${bij||uitPlek?'':plekHtml(i)}
+  ${af?`<div class="blok">${les(i)?lesHtml(i):`<h2 id="denkvraag">${v.denk}</h2>${schrijf(i)}`}</div>`:''}${af&&v.boek?`<div class="blok overboek"><h2>Over ${hetBoek(i)}</h2>${boekHtml(i)}</div>`:''}${af?`${les(i)?`<details class="blok inklap"><summary>Verdieping: ${v.diep[0]}</summary><p class="diep">${belbaar(les(i).diep||v.diep[1])}</p>${hulpBij(i)}${diepHtml(i)}</details><details class="blok inklap"><summary>Verbanden met andere plekken</summary>${bandHtml(i)}</details>${dieperHtml(i)}`:`<div class="blok"><h2>${v.diep[0]}</h2><p class="diep">${v.diep[1]}</p>${hulpBij(i)}${diepHtml(i)}</div>${dieperHtml(i)}<div class="blok"><h2>Verbanden</h2>${bandHtml(i)}</div>`}${meldHtml(i)}`:''}`};
+
+// ---------- wat je zelf opschrijft ----------
+const woordVan=i=>s.woord[i]?.t||'';
+// elke vraag heeft een eigen tekst: t hoort bij de gekozen vraag v, de andere staan in m
+const kiesVraag=(i,v)=>{const w=s.woord[i]||{t:'',v:''},m={...w.m};if(w.t.trim())m[w.v||'']=w.t;else delete m[w.v||''];const t=m[v]||'';delete m[v];s.woord[i]={t,v,m,op:Date.now()}};
+const teksten=i=>{const w=s.woord[i];return [[w.v,w.t],...Object.entries(w.m||{})].filter((x,n)=>x[1].trim()||!n&&x[0])};
+const schrijf=(i,n)=>`<details class="schrijf" ${woordVan(i)||n>=0?'open':''}><summary>${woordVan(i)?'Wat jij opschreef':'Schrijf er iets bij'}</summary><textarea id="woord" data-i="${i}" rows="4" maxlength="1000" aria-labelledby="${n>=0?`les-${n}`:'denkvraag'}" aria-describedby="woordstaat">${esc(woordVan(i))}</textarea><p class="vs" id="woordstaat" role="status">Alleen voor jezelf. Je vindt het terug bij Onthouden.</p></details>`;
+const opgeschreven=()=>{const L=Object.keys(s.woord).sort((a,b)=>s.woord[b].op-s.woord[a].op).flatMap(i=>teksten(i).map(x=>[i,...x])),rij=([i,v,t])=>`<li><button data-ga="verhaal-${+i+1}"><span class="miniruit" aria-hidden="true">${R.teken(+i,isAf(i)?1:deelVan(i))}</span><span><q>${t.trim()?esc(t):v}</q><small>${t.trim()?v||V[i].denk||'':'De vraag die je meenam'}</small><small class="ref">${V[i].t}, ${plaats(+i)}</small></span></button></li>`;
+  return L.length?`<div class="blok lijst eigen"><h2>Wat je opschreef</h2><ol>${L.slice(0,3).map(rij).join('')}</ol>${L.length>3?`<details><summary>Alles wat je opschreef</summary><ol>${L.slice(3).map(rij).join('')}</ol></details>`:''}</div>`:''};
+
+// een stuk bewaren om terug te vinden
+const isVast=i=>s.vast[i]>0, vastKnop=i=>`<button class="stil over" data-vast="${i}" aria-pressed="${isVast(i)}">${vastTekst(i)}</button>`, vastTekst=i=>`<svg viewBox="0 0 24 24" aria-hidden="true" class="lint${isVast(i)?' vol':''}"><path d="M6 3h12v18l-6-5-6 5z"/></svg>${isVast(i)?'Bewaard':'Bewaar dit stuk'}`;
+const bewaarde=()=>{const L=Object.keys(s.vast).filter(isVast).sort((a,b)=>s.vast[b]-s.vast[a]).map(Number);return L.length?`<div class="blok lijst"><h2>Bewaarde stukken</h2><ol>${L.map(i=>stukRij([i,''])).join('')}</ol></div>`:''};
+const toonOnthouden=()=>{const mnd=s.dagen.filter(d=>d.slice(0,7)===dag().slice(0,7)).length, n=teDoen().length,k=Object.keys(s.kaart).length,af=alleAf(),kan=vierKeer().length===4;main.className='';
+  const eerst=Object.values(s.kaart).map(x=>x.due).sort()[0], w=eerst?Math.max(1,Math.round((new Date(eerst+'T12:00')-new Date(dag()+'T12:00'))/864e5)):0;
+  main.innerHTML=`<h1>Onthouden</h1><p class="kern">${!k?'Van elk stuk komen twee vragen terug: eerst na een dag, daarna steeds later. Lees eerst een stuk.':n?`Er ${n===1?'staat een vraag':'staan vragen'} klaar uit wat je las. ${n>PERKEER?`Je krijgt er ${PERKEER} per keer.`:'Dat is zo gedaan.'}`:`Niets te herhalen. De eerste vraag komt ${w===1?'morgen':'over '+dagen(w)} terug.`}</p>
+  ${!k?'<button class="knop vol" data-ga="vandaag">Naar Vandaag</button>':`<p class="vs ruim">Weet je het nog, dan duurt het steeds langer voor een vraag terugkomt: na 1, 3, 7, 21 en 60 dagen.</p><button class="knop vol ${n?'':'rand'}" data-ga="herhalen">${n?'Herhaal nu':'Toch even oefenen'}</button>`}
+  <div class="blok"><h2>Zet op volgorde</h2><div class="stripje" aria-hidden="true">${(kan?vierKeer():[3,7,14,20]).map(i=>R.teken(i,kan?1:0)).join('')}</div><p>${kan?'Vier stukken die je kent. Wat gebeurde er eerst?':af<4?`Vier stukken, wat gebeurde er eerst? Dit gaat open als je er vier gelezen hebt. Je bent bij ${af}.`:'Vier stukken, wat gebeurde er eerst? Dit gaat open als je er genoeg kent waarvan de volgorde vaststaat.'}</p>${kan?'<button class="knop vol rand" data-ga="volgorde">Speel</button>':''}</div>${bewaarde()}${opgeschreven()}${mnd?`<p class="maand">Deze maand ${dagen(mnd)} gelezen.</p>`:''}`};
+
+const keuzes=(naam,lijst,nu)=>lijst.map(([w,a,b])=>`<label class="keus"><input type="radio" name="${naam}" id="${naam}-${String(w).replace('.','')}" value="${w}" ${nu===w?'checked':''}><span>${a}${b?`<small>${b}</small>`:''}</span></label>`).join('');
+const toonInst=()=>{main.className='';
+  main.innerHTML=`<h1>Instellingen</h1>
+  <fieldset><legend>Waaruit lees je?</legend>${keuzes('vert',Object.entries(VERT).map(([k,a])=>[k,...a]),s.inst.vert)}</fieldset>
+  <fieldset><legend>Tekstgrootte</legend>${keuzes('maat',MATEN,s.inst.maat)}<p class="tekst proefregel"><span class="weg">Voorbeeld: </span>In het begin schiep God de hemel en de aarde.</p></fieldset>
+  <fieldset><legend>Achtergrond bij het lezen</legend>${keuzes('thema',[['auto','Zoals mijn telefoon'],['licht','Altijd licht'],['donker','Altijd donker','Prettig in bed.']],s.inst.thema)}</fieldset>
+  <div class="blok"><h2>Je voortgang</h2><p>${vol&&(fout||bewaard!=='account')?'Bewaren lukt nu niet. Dit toestel laat het niet toe, bijvoorbeeld door een privévenster. Je voortgang verdwijnt als je de app sluit.':fout?'Bewaren in je account lukt nu niet. Op dit toestel staat alles wel vast, en de app probeert het vanzelf opnieuw.':bewaard==='account'?'Bewaard in je Claude-account, dus op elk toestel hetzelfde.':'Bewaard op dit toestel. Wis je de gegevens van je browser, dan is het weg.'}</p>${kanKopie()?'<p>Met een kopie heb je alles ook als bestand, met wat je zelf opschreef.</p><button class="knop vol rand" data-doe="kopie">Bewaar een kopie</button>':''}<button class="knop vol rand tussen" data-doe="terugzetten">Zet een kopie terug</button><input type="file" id="kopiebestand" accept=".json,application/json" hidden><p id="kopiestaat" class="vs" role="status"></p><div id="wis"><button class="stil" data-doe="wis1">Helemaal opnieuw beginnen</button></div></div>
+  ${meldingen()}${window.opTelefoon?.(true)||''}<div class="blok"><h2>Hulp en uitleg</h2><button class="knop vol rand" data-ga="hulp">Hoe werkt de app?</button><button class="stil" data-ga="welkom">Bekijk het welkomstscherm</button></div>
+  <p class="bron">De OpenVertaling en OpenWoord zijn vrij van auteursrecht (<a href="https://openvertaling.nl">openvertaling.nl</a>). De Naam van God staat hier als HEERE. De Statenvertaling is publiek domein. De vragen en de uitleg zijn met AI geschreven. De Bijbeltekst gaat altijd voor. Klopt er iets niet, dan kun je het opschrijven bij de verdieping van dat stuk.</p>`};
+
+// ---------- kopie, hulp, zoeken en meldingen ----------
+let opslag=null;window.claude?.use?.('downloads').then(x=>{opslag=x;if(x&&location.hash==='#instellingen'&&!$('#wis p')&&scrollY<200)toonInst()}).catch(()=>{});
+const kanKopie=()=>!!opslag||!window.claude;
+const kopieStaat=t=>{const e=$('#kopiestaat');if(e){e.textContent=t;e.scrollIntoView({block:'nearest'})}};
+const bewaarKopie=async()=>{const filename=`glas-in-woord-${dag()}.json`,data=JSON.stringify(s);
+  try{const f=new File([data],filename,{type:'application/json'});if(opslag)await opslag.save({filename,data});else if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]})){await navigator.share({files:[f],title:'Kopie van Glas in Woord'});kopieStaat('Je kopie is gedeeld. Bewaar hem op een plek waar je hem terugvindt.');return}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}kopieStaat('Je kopie staat klaar als '+filename+'.')}catch{kopieStaat('Er is geen kopie gemaakt. Probeer het nog eens.')}};
+const zetTerug=async f=>{try{const d=heel(JSON.parse(await f.text()));if(!d)throw 0;const n=alleAf();s=samen({...s,bij:Math.max(s.bij,d.bij+1)},{...d,reset:s.reset});bewaar();const m=alleAf()-n;toonInst();kopieStaat(m?`Je kopie is teruggezet. Er ${m===1?'is 1 gelezen stuk':`zijn ${m} gelezen stukken`} bij gekomen.`:'Je kopie is teruggezet. Alles wat erin stond, had je al gelezen.')}catch{kopieStaat('Dit bestand is geen kopie van deze app. Er is niets veranderd.')}};
+// iets wat niet klopt: opschrijven bij het stuk, terug te vinden bij Instellingen
+const klad={};document.addEventListener('input',e=>{if(e.target.dataset?.klad)klad[e.target.dataset.klad]=e.target.value});
+const meldHtml=i=>`<p class="vs aidoor">De uitleg en de vragen zijn met AI geschreven.</p><details class="meldhier" ${klad[i]?'open':''}><summary>Klopt er iets niet?</summary><div class="binnen"><p id="meldkop-${i}">Er kan een fout in de uitleg of de vragen zitten. De Bijbeltekst gaat altijd voor. Schrijf voor jezelf op wat je zag. Alleen jij ziet dit, bij Instellingen.</p><textarea id="meldtekst" rows="3" maxlength="600" data-klad="${i}" aria-labelledby="meldkop-${i}">${esc(klad[i]||'')}</textarea><button class="knop rand" data-meld="${i}">Bewaar je opmerking</button><p class="vs" id="meldstaat" role="status"></p></div></details>`;
+const meldingen=()=>{const L=s.meld.filter(m=>!m.weg);return L.length?`<div class="blok"><h2>Wat volgens jou niet klopt</h2><ul class="opmerkingen">${L.map(m=>`<li>${esc(m.t)}<small>${V[m.i].t}, ${plaats(m.i)}</small></li>`).join('')}</ul><button class="stil" data-doe="meldwis">Haal deze opmerkingen weg</button></div>`:''};
+document.addEventListener('click',e=>{const k=e.target.closest?.('[data-meld]');if(!k)return;const t=$('#meldtekst'),p=$('#meldstaat');if(!t.value.trim()){p.textContent='Schrijf eerst op wat je zag.';t.focus();return}s.meld.push({i:+k.dataset.meld,t:t.value.trim(),op:Date.now()});t.value='';delete klad[k.dataset.meld];bewaar();p.textContent='Bewaard. Je vindt het terug bij Instellingen.'});
+document.addEventListener('click',e=>{const k=e.target.closest?.('[data-vast]');if(!k)return;const i=+k.dataset.vast,aan=!isVast(i);s.vast[i]=aan?Date.now():-Date.now();bewaar();k.setAttribute('aria-pressed',aan);k.innerHTML=vastTekst(i)});
+document.addEventListener('change',e=>{if(e.target.id==='kopiebestand'&&e.target.files[0])zetTerug(e.target.files[0])});
+
+const toonHulp=()=>{main.className='groot hulpblad';const vr=(a,b,open)=>`<details ${open?'open':''}><summary>${a}</summary><div class="binnen">${b}</div></details>`;
+  main.innerHTML=`<button class="stil terug" data-ga="${hulpTerug}">${pijl}${TITEL[hulpTerug]||'Terug naar je stuk'}</button><h1>Hoe werkt de app?</h1><p class="kern">Je leest elke dag een kort stuk uit de Bijbel, in zeven kleine stappen. Verder lezen mag altijd.</p>
+  <div class="dieper">${vr('Een stuk lezen',`<ol class="stappen"><li><b>Vraag vooraf.</b> Je hoeft het antwoord nog niet te weten.</li><li><b>Lezen.</b> Je kiest zelf de vertaling en de grootte van de letters.</li><li><b>Nakijken.</b> Je ziet het antwoord op de vraag vooraf.</li><li><b>Twee vragen</b> over wat je net las.</li><li><b>Verdieping.</b> Wat achtergrond, met een kijkje in de tekst.</li><li><b>Verbanden</b> met andere plekken in de Bijbel.</li><li><b>Een laatste vraag</b> om over na te denken.</li></ol><p>Heb je weinig tijd, dan kun je na stap 4 meteen naar de laatste stap.</p>`,true)}
+  ${vr('Stoppen en later verdergaan','<p>Tik rechtsboven op Stoppen. Je plek blijft bewaard. Bij Vandaag ga je verder waar je was.</p>')}
+  ${vr('Een stuk overslaan of bewaren','<p>Tik op een stuk en dan op Sla dit stuk over. Je kunt dat meteen terugdraaien, en later alsnog lezen. Met Bewaar dit stuk zet je het in een lijst bij Onthouden.</p>')}
+  ${vr('Kiezen wat je leest','<p>Bij Ontdek kies je tussen een tocht door de hele Bijbel, een onderwerp of een Bijbelboek. Wisselen mag altijd. Wat je al las, blijft bewaard.</p><button class="stil" data-ga="ontdek">Naar Ontdek</button>')}
+  ${vr('Een stuk terugvinden','<p>Zoek op een naam, een Bijbelboek of een woord uit de titel. Je kunt ook zoeken in wat je al las.</p><button class="stil" data-ga="zoeken">Naar Zoeken</button>')}
+  ${vr('Stuk, ruitje, raam en tocht','<p>Elk <b>stuk</b> dat je leest, is een <b>ruitje</b> van glas. Eenentwintig ruitjes vormen samen een <b>raam</b>. Je <b>tocht</b> gaat in zeven delen langs alle vijfendertig ramen. Samen vormen die het <b>grote raam</b>.</p><button class="stil" data-doe="glas">Bekijk hoe het licht erin komt</button>')}
+  ${vr('Vragen die terugkomen','<p>Van elk stuk komen twee vragen terug: na 1, 3, 7, 21 en 60 dagen. Zo onthoud je beter wat je las. Je mag ze overslaan. Ze staan bij Onthouden.</p>')}
+  ${vr('Waar je voortgang staat','<p>Alles wordt vanzelf bewaard, ook wat je opschrijft. Bij Instellingen zie je waar het staat, en kun je een kopie maken of terugzetten.</p><button class="stil" data-ga="instellingen">Naar Instellingen</button>')}
+  ${vr('Op een computer','<p>Met de toetsen 1 tot en met 4 kies je een antwoord. Met Tab en Enter loop je langs de knoppen.</p>')}
+  ${vr('Als het lezen iets losmaakt','<p>Sommige stukken gaan over verdriet of de dood. Denk je aan zelfdoding, of maak je je zorgen om iemand? Bel 113, dag en nacht.</p><a class="knop rand" href="tel:113">Bel 113</a>')}</div>`};
+
+const loep='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.500L21 21"/></svg>', zoekKnop=`<button class="zoekknop" data-ga="zoeken">${loep}Zoek een stuk of een naam</button>`;
+// zo schrijven mensen het ook: Marcus, Matteüs, Korinthe
+const norm=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/c(?!h)/g,'k').replace(/th/g,'t').replace(/ph/g,'f').replace(/y/g,'i').replace(/tt/g,'t').replace(/korinte/g,'korinti').replace(/[^a-z0-9: ]+/g,' ').replace(/ +/g,' ').trim();
+const KLEIN=new Set('de het een en van in op te uit over met bij is den der'.split(' '));
+let zq='', zf='alles', bak=null, zn=30;
+const maakBak=()=>bak=V.map((v,i)=>{const p=x=>' '+norm(x||''),z=window.ZOEK?.[i]||[];return [[10,p(v.t)],[9,p(z[0])],[7,p(v.r.replace(/ \d+:.*$/,''))],[4,p(`${v.kern} ${v.d}`)],[3,p(z[1])],[2,p(`${G[raamVan(i)].t} ${OND.filter(o=>o.w.some(w=>w[0]===i)).map(ondNaam).join(' ')}`)]]});
+const zoekPlaats=q=>{const m=q.match(/^(.*[a-z])\s*(\d+)(?:[: ]+(\d+))?$/);if(!m)return null;const b=norm(m[1]).replace(/^psalmen$/,'psalm'),h=+m[2],n=+m[3]||0;
+  const u=V.map((_,i)=>i).filter(i=>{const r=V[i].r.match(/^(.*?) (\d+):(\d+)(?:\s*-\s*(?:(\d+):)?(\d+))?/);if(!r||!norm(r[1]).startsWith(b)&&!norm(r[1]).replace(/^\d /,'').startsWith(b))return false;const a=+r[2]*1000+ +r[3],z=(+(r[4]||r[2]))*1000+ +(r[5]||r[3]),x=h*1000+(n||0),y=h*1000+(n||999);return a<=y&&z>=x});return u.length?u:null};
+const zoek=q=>{const n=norm(q),L=zf==='gelezen'?isAf:zf==='bewaard'?isVast:()=>true;if(!n)return zf==='alles'?[]:V.map((_,i)=>i).filter(L);
+  const op=zoekPlaats(n);if(op)return op.filter(L);
+  const alle=n.split(' '),W2=alle.filter(w=>!KLEIN.has(w)),W3=W2.length?W2:alle;bak??maakBak();
+  return bak.map((velden,i)=>{let som=0;for(const w of W3){const raak=velden.find(([,t])=>t.includes(' '+w));if(!raak)return [i,0];som+=raak[0]}if(W3.length>1&&velden.some(([,t])=>t.includes(' '+W3.join(' '))))som+=5;return [i,som]}).filter(x=>x[1]&&L(x[0])).sort((a,b)=>b[1]-a[1]||a[0]-b[0]).map(x=>x[0])};
+const NOOD=/zelfmoord|zelfdod|suicid|dood wil|wil niet meer leven|leven beu|einde aan mijn leven/, ZWAAR=/depressi|somber|burn ?out|overspannen|rouw/;
+const toonUitslag=()=>{const L=zoek(zq),e=$('#uitslag');if(!e)return;const leegte=zf==='bewaard'?'Je hebt nog geen stukken bewaard. Dat doe je met Bewaar dit stuk, onder een stuk.':zf==='gelezen'?'Je hebt nog niets gelezen.':'';
+  $('#aantal').textContent=!norm(zq)&&zf==='alles'?'':L.length?`${L.length===1?'1 stuk':L.length+' stukken'} gevonden${L.length>zn?`, dit zijn de eerste ${zn}`:''}`:norm(zq)?`Niets gevonden voor ‘${zq.trim()}’${zf==='alles'?'':` bij ${zf}`}.`:leegte;
+  const ruw=zq.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),nood=NOOD.test(ruw),bijw=nood?['verdriet','dood','hoop']:ZWAAR.test(ruw)?['verdriet','moe','hoop']:[],bij=bijw.map(k=>OND.find(o=>o.k===k)).filter(Boolean);if(bij.length&&!L.length)$('#aantal').textContent=nood?'':'Deze onderwerpen gaan hierover:';
+  e.innerHTML=(nood?hulp:'')+(bij.length?`<p class="spring">${bij.map(o=>`<button class="stil" data-ga="onderwerp-${o.k}">${ondNaam(o)}</button>`).join('')}</p>`:'')+(bij.length&&!L.length?'':!norm(zq)&&zf==='alles'?`<p class="meta">Bijvoorbeeld:</p><p class="spring">${['Verloren zoon','Psalm 23','Mozes','Vergeving','Bergrede'].map(x=>`<button class="stil" data-zoek="${x}">${x}</button>`).join('')}</p>`
+    :L.length?`<ol>${L.slice(0,zn).map(i=>stukRij([i,G[raamVan(i)].t])).join('')}</ol>${L.length>zn?'<button class="knop vol rand tussen" data-doe="zoekmeer">Toon er meer</button>':''}`:norm(zq)?`<p class="kern">Probeer een ander woord, een naam of een Bijbelboek.</p>${zf==='alles'?'':'<button class="stil" data-filter="alles">Zoek in alle stukken</button>'}<button class="stil" data-ga="onderwerpen">Bekijk de onderwerpen</button><button class="stil" data-ga="boeken">Bekijk de Bijbelboeken</button>`:'')};
+const toonZoeken=()=>{main.className='groot zoeken onderwerp';
+  main.innerHTML=`<button class="stil terug" data-ga="ontdek">${pijl}Ontdek</button><h1>Zoeken</h1><label for="zoekveld" class="meta">Een naam, een Bijbelboek of een woord uit de titel</label><div class="zoekveld">${loep}<input id="zoekveld" type="search" autocomplete="off" enterkeyhint="search" value="${esc(zq)}"></div>
+  <div class="filters" role="group" aria-label="Waarin zoek je?">${[['alles','Alles'],['gelezen','Al gelezen'],['bewaard','Bewaard']].map(([k,t])=>`<button data-filter="${k}" aria-pressed="${zf===k}">${t}</button>`).join('')}</div><p class="meta" id="aantal" role="status"></p><div class="lijst" id="uitslag"></div>`;toonUitslag();
+  if(!window.ZOEK&&!$('#zoekjs')){const e=document.createElement('script');e.id='zoekjs';e.src='zoek.js';e.onload=()=>{bak=null;toonUitslag()};e.onerror=()=>{e.remove();const a=$('#aantal');if(a)a.textContent='Zoeken op namen lukt nu niet. Op titel en Bijbelboek wel.'};document.head.append(e)}};
+document.addEventListener('input',e=>{if(e.target.id==='zoekveld'){zq=e.target.value;zn=30;toonUitslag()}});
+document.addEventListener('keydown',e=>{if(e.target.id==='zoekveld'&&e.key==='Enter')e.target.blur()});
+document.addEventListener('click',e=>{const k=e.target.closest?.('[data-zoek],[data-filter]');if(!k)return;if(k.dataset.zoek){zq=k.dataset.zoek;zn=30;$('#zoekveld').value=zq;toonUitslag();$('#zoekveld').focus({preventScroll:true})}else{zf=k.dataset.filter;zn=30;main.querySelectorAll('.filters [data-filter]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.filter===zf));toonUitslag()}});
+// op een computer: de cijfers 1 tot en met 4 kiezen een antwoord
+// de terugtoets van de telefoon: in een stuk gaat hij een stap terug. Er ligt dan steeds een extra plek in de geschiedenis
+const legTerug=()=>{const b=B();if(b?.stap>0&&location.hash==='#les'&&!history.state?.les)try{history.pushState({les:1},'')}catch{}};
+addEventListener('popstate',e=>{if(location.hash!=='#les'||oud!=='les'||e.state?.les||!B()||$('dialog[open]'))return;if(B().stap>0)DOE.terug();else history.back()});
+document.addEventListener('keydown',e=>{if(!/^[1-4]$/.test(e.key)||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,select,dialog')||$('dialog[open]'))return;main.querySelectorAll('.antw[data-antw]:not([aria-disabled]),.vier button:not([aria-disabled])')[e.key-1]?.click()});
+
+
+// ---------- het glas uitgelegd ----------
+const toonGlas=()=>{const g=B()?raamVan(+s.nu):+(location.hash.match(/^#venster-(\d+)$/)?.[1]||s.inst.raam+1)-1,i=B()?+s.nu:Math.max(W(g).van,volgende(g)),d=document.createElement('dialog');d.className='glas';d.setAttribute('aria-labelledby','glaskop');
+  d.innerHTML=`<h2 id="glaskop" tabindex="-1">Zo werkt het glas</h2><ol>${[[0,'Elk stuk is een ruitje','Zolang je het niet gelezen hebt, is het donker.'],[.5,'Elke stap geeft licht','Er zijn zeven stappen. Na elke stap lichten er meer stukjes glas op.'],[1,'Uitgelezen? Dan straalt het',`Het ruitje krijgt zijn plek in een raam van ${tel(g)} stukken.${alleAf()?' Alle ramen samen vormen het grote raam.':''}`]].map(([x,a,b])=>`<li><div class="miniruit" aria-hidden="true">${R.teken(i,x)}</div><div><b>${a}</b><p>${b}</p></div></li>`).join('')}</ol><button class="knop vol">Begrepen</button><button class="stil over" data-ga="hulp">Hoe werkt de hele app?</button>`;
+  d.addEventListener('close',()=>d.remove());
+  d.querySelector('button').onclick=()=>d.close('ok');document.body.append(d);d.showModal();d.querySelector('h2').focus();d.scrollTop=0};
+
+// ---------- een les ----------
+const begin=(i,o='')=>{einde=null;s.inst.welkom=true;
+  if(!s.half[i]){const terug=isAf(i)?[]:teDoen().slice(0,2);s.half[i]={stap:0,stappen:[...terug.map(k=>'t:'+k),...(V[i].boek&&!o?['boek']:[]),'gok','lees','antw','q0','q1','diep','band','denk','klaar'],deel:1,gok:-1,q0:-1,q1:-1}}
+  s.half[i].ond=o;s.nu=i;if(!isAf(i)){s.inst.ond=o;if(!o&&raamVan(i)!==s.inst.raam){const v=eigenRaam();if(v>=0)s.inst.vorig=v;else delete s.inst.vorig;s.inst.raam=raamVan(i)}s.inst.op=Date.now()} // uit een onderwerp: je eigen raam blijft waar het was
+  bewaar();ga('les')};
+let leesPlek={};
+const verder=()=>{const b=B();if(!b)return;if(b.stappen[b.stap]==='lees')leesPlek={i:s.nu,y:scrollY};b.open=false;b.stap++;
+  if(b.stappen[b.stap]==='klaar'){const i=s.nu;eerst=!s.gedaan[i];if(eerst){s.inst.uitleg=true;s.gedaan[i]=dag();if(b.ond)s.via[i]=1}V[i].k.forEach((_,j)=>{const id=i+'-'+j;if(!s.kaart[id])s.kaart[id]={lv:0,due:dag(1),op:Date.now()}});vandaagGelezen();delete s.half[i];s.nu=null;bewaar();einde=i;ga('vandaag');return}
+  bewaar();toonLes();kop()};
+// oude woorden die in veel stukken voorkomen
+const NAAM=['HEERE','zo schrijft deze vertaling de Naam van God, in het Hebreeuws JHWH'];
+const OUD=[['Goedertierenheid','trouwe liefde'],['IJdelheid','lucht, iets zonder inhoud'],['Sela','teken voor de muziek, misschien een pauze'],['Opperzangmeester','de leider van de muziek'],['Zaad','zaad van een plant, of: nageslacht'],['Welgelukzalig','heel gelukkig'],['Gerechtigheid','doen wat recht en goed is']];
+const lap=i=>{const L=(T[s.inst.vert]||T.ov)[i],u=[];let k=[],n=0;for(const x of L){if(n>Math.max(330,Math.min(550,L.reduce((a,x)=>a+x[2].length,0)/4))&&k.length>1){u.push(k);k=[];n=0}k.push(x);n+=x[2].length}if(n<150&&u.length)u[u.length-1].push(...k);else u.push(k);return u};
+const staatIn=(k,a)=>{if(a==='HEERE')return k.some(x=>x[2].includes(a));const r=new RegExp('(?<!\\p{L})'+a.replace(/^de /i,''),'iu');return k.some(x=>r.test(x[2]))};
+// gekozen: -1 nog niets, 9 wist het niet; eerst = wat je de vorige keer aantikte
+const keuze=(vraag,ant,zaad,gekozen,eerst=-1)=>`<h2>${vraag}</h2><div class="antwn">${hussel(ant.length,zaad).map(a=>{const kl=gekozen<0?(a===eerst?'eerst':''):a===0?'goed':a===gekozen?'mis':'';return `<button class="antw ${kl}" data-antw="${a}" ${gekozen>=0?'aria-disabled="true"':''}><span>${ant[a]}${kl==='goed'?'<span class="weg">, goed</span>':kl==='mis'?'<span class="weg">, jouw antwoord, niet goed</span>':kl==='eerst'?'<small>Dit koos je eerder</small>':''}</span>${kl==='goed'?vink:kl==='mis'?kruisje:''}</button>`}).join('')}</div>`;
+const door=(t='Verder')=>`<div class="onder"><button class="knop vol" data-doe="verder">${t}</button></div>`;
+// een vers uit dit verhaal waarin de drie vertalingen echt verschillen
+const proefvers=i=>{const w=t=>new Set(t.toLowerCase().match(/[\p{L}]+/gu)),los=(a,b)=>{const A=w(a),B=w(b);return [...A].filter(x=>!B.has(x)).length/A.size},nee=[V[i].raad,...V[i].q].flatMap(q=>window.VERWIJS(netjes(i,q[3])).flatMap(d=>d.n.map(n=>d.h+':'+n)));let best=null,top=-1;
+  for(const x of T.ov[i]){if(nee.includes(x[0]+':'+x[1]))continue;const [a,b]=['ow','sv'].map(k=>T[k][i].find(y=>y[0]===x[0]&&y[1]===x[1])?.[2]);if(!a||!b||Math.max(a.length,b.length,x[2].length)>130||x[2].length<30)continue;const p=Math.min(los(x[2],a),.5)+2*los(b,x[2]);if(p>top){top=p;best=x}}
+  return best||T.ov[i].filter(x=>!nee.includes(x[0]+':'+x[1])).sort((a,b)=>a[2].length-b[2].length)[0]||T.ov[i][0]};
+const toonLes=()=>{const b=B(),i=s.nu,v=V[i],st=b.stappen[b.stap],deel=deelVan(i);main.className='';let h='',waar='';
+  if(st.startsWith('t:'))h=kaartHtml(kaart(st.slice(2)),b.open,'Weet je deze nog?',true),waar=(L=>L.length>1?`Vraag van eerder, ${L.indexOf(st)+1} van ${L.length}`:'Een vraag van eerder')(b.stappen.filter(x=>x.startsWith('t:')));
+  if(st==='boek')waar=W(raamVan(i)).half?'Een nieuw raam':'Een nieuw boek',h=`<h2>${W(raamVan(i)).half?'Verder in':'Kennismaken met'} ${G[raamVan(i)].psalmen?'de ':''}${naamBoek(i)}</h2>${metBoek(i)?`${boekrij(i)}<p class="vs">Je leest het hele boek in ${stukkenVan(i).length} stukken.`:`<p class="vs">In dit raam lees je ${kring(i).length} ${meer(raamVan(i))} uit ${W(raamVan(i)).twee?"deze boeken":W(raamVan(i)).brieven?"deze brief":"dit boek"}.`}${v.d==='Ruth'&&isAf(9)?' Het begin ken je al uit De grote lijn. Nu lees je door tot het einde.':''}</p><div class="overboek">${boekHtml(i).replace(/<h3>/g,'<h3 aria-level="2">')}</div>${door('Naar het eerste stuk').replace('class="onder','class="onder plak')}`;
+  if(st==='gok')waar='Vraag vooraf',h=`${metBoek(i)?`<div class="vooraf"><p class="vs">${inBoek(i)}</p><h2>${v.boek?'Zo begint het':'Wat ging vooraf'}</h2><p class="diep">${v.voor}</p></div>`:`<p class="diep">${v.voor}</p>`}`+keuze(v.raad[0],v.raad[1],i*10+1,-1,b.gok)+`<p class="vs">Je hoeft het nog niet te weten. Het antwoord ontdek je bij het lezen.</p><button class="stil over" data-antw="9">Ik weet het niet, laat me lezen</button>${s.inst.uitleg?'':'<p class="vs">Bij elke stap komt er meer licht in het ruitje hierboven. <button class="stil inregel" data-doe="glas">Hoe werkt het glas?</button></p>'}`+zwaarBij(i)+(v.mag||v.hulp?slaKnop(i):'')+(e=>e===undefined||e===i||!nieuwBoek(i)?'':`<details class="erbij"><summary>Over ${G[raamVan(i)].psalmen?'de ':''}${naamBoek(e)}</summary><div class="binnen overboek">${boekHtml(e)}</div></details>`)(kring(i).find(x=>V[x].boek));
+  if(st==='lees'&&!s.inst.gekozen){waar='Lezen';const pv=proefvers(i),vindt=k=>T[k][i].find(x=>x[0]===pv[0]&&x[1]===pv[1])[2];
+    h=`<h2>Hoe lees jij het liefst?</h2><p class="vs">Dit is ${boekVan(i)} ${pv[0]}:${pv[1]} op drie manieren. Je kunt altijd wisselen.</p><div class="antwn">${['ow','ov','sv'].map(k=>`<button class="antw proef" data-vert="${k}"><span>${VERT[k][0]}<small>${VERT[k][1]}</small><span class="tekst klein">${vindt(k)}</span></span></button>`).join('')}<button class="antw proef" data-vert="eigen"><span>Mijn eigen Bijbel<small>De app noemt alleen het gedeelte.</small></span></button></div>`}
+  else if(st==='lees'){
+    const kies=`<div class="rij leeskeus"><label for="vert" class="weg">Lees uit</label><select id="vert">${Object.entries(VERT).map(([k,a])=>`<option value="${k}" ${s.inst.vert===k?'selected':''}>${a[0]}</option>`).join('')}</select>${s.inst.vert==='eigen'?'':'<button class="aa" data-doe="groter" aria-label="Tekstgrootte: ${MATEN.find(m=>m[0]===s.inst.maat)[1].toLowerCase()}. Tik voor de volgende maat"><span aria-hidden="true">A<b>A</b></span></button>'}</div>`;
+    const dacht=`<div class="zoek"><p>Zoek het antwoord:</p><strong>${v.raad[0]}</strong><p class="dacht">${b.gok===9?'Je wist het nog niet.':`Jij dacht: ${v.raad[1][b.gok]}`} <button class="stil inregel" data-doe="terug">${b.gok===9?'Toch kiezen':'Wijzig'}</button></p></div>`, klaar=`<p class="hierna"><b>Dat was ${dit(i)}.</b> Heb je het antwoord gevonden? Hierna kijk je je antwoord na en krijg je nog twee korte vragen.</p>`;
+    if(s.inst.vert==='eigen'){waar='Lezen';h=`<h2>Pak je Bijbel en lees ${plaats(i)}</h2>${kies}${dacht}<p class="diep">Neem gerust de tijd, dit scherm wacht op je. Daarna kijk je je antwoord na en krijg je nog twee korte vragen.</p>${hulpBij(i)}${door('Gelezen, kijk mijn antwoord na')}`}
+    else{const L=lap(i),d=Math.min(b.deel,L.length);let hs=0;const lang=s.inst.vert!=='ow'&&L.flat().reduce((n,x)=>n+x[2].split(' ').length,0)>550?'<p class="vs">Dit is een lang stuk. In OpenWoord leest het makkelijker. <button class="stil inregel" data-naar="ow">Wissel naar OpenWoord</button></p>':'',moeilijk=s.inst.vert==='ow'?[NAAM].filter(([a])=>staatIn(L.flat(),a)):[NAAM,...(v.woorden||[]),...OUD.filter(([a])=>!(v.woorden||[]).some(([x])=>x.toLowerCase()===a.toLowerCase()))].filter(([a])=>staatIn(L.flat(),a)),woorden=n=>{const m=moeilijk.filter(([a])=>L.findIndex(k=>staatIn(k,a))===n);return m.length?`<details class="woorden"><summary>${m.length===1?'Moeilijk woord':`${m.length} moeilijke woorden`}</summary><dl>${m.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></details>`:''};waar=L.length>1?`Lezen, ${d} van ${L.length}`:'Lezen';
+      h=`<div class="leeskop"><h2>${plaats(i)}</h2>${kies}</div>${dacht}${lang}<div class="tekst">${L.slice(0,d).map((k,n)=>`${woorden(n)}<p id="deel-${n}" tabindex="-1" class="${n&&n===d-1?'nieuw':''}">${k.map(x=>{const w=hs&&hs!==x[0];hs=x[0];return `<span data-vs="${x[0]}:${x[1]}"><sup>${w?x[0]+':':''}${x[1]}</sup>${x[2]} </span>`}).join('')}</p>`).join('')}</div>${hulpBij(i)}${d<L.length?'':klaar}<div class="onder plak"><button class="knop vol" data-doe="${d<L.length?'deel':'verder'}">${d<L.length?'Lees verder':'Kijk mijn antwoord na'}</button></div>`}}
+  if(st==='antw'){const ok=b.gok===0;waar='Nakijken';h=`<h2>${ok?'Goed beantwoord':b.gok===9?'Dit is het antwoord':'Het zit anders'}</h2><p class="diep">${v.raad[0]}</p><div class="antwn">${ok||b.gok===9?'':`<div class="antw mis"><span>Jouw antwoord: ${v.raad[1][b.gok]}</span>${kruisje}</div>`}<div class="antw goed"><span>Het goede antwoord: ${v.raad[1][0]}</span>${vink}</div></div><div class="uitleg"><p>${v.raad[2]}</p>${verwijs(i,v.raad[3])}${v.raad[4]?verwijs(i,v.raad[4]):''}</div>${door('Naar de eerste vraag')}`}
+  if(st==='q0'||st==='q1'){const j=+st[1],q=v.q[j],g=b[st];waar=`Vraag ${j+1} van 2`;h=(j===0?`<p class="diep">Twee vragen over wat je net las, ${plaats(i)}. Zo blijft het beter hangen. Fout is niet erg.</p>`:'')+keuze(q[0],q[1],i*10+2+j,g)+(g<0?'<button class="stil over" data-antw="9">Laat het antwoord zien</button>'+heelstuk(i):'')+`<div id="na" role="status">${g<0?'':`<div class="uitleg"><p>${g===9?'':`<b>${g===0?'Klopt.':'Het zit anders.'}</b> `}${g===0?'':`Het goede antwoord: ${q[1][0].replace(/[.!]$/,'')}${/[?]$/.test(q[1][0])?'':'.'} `}${q[2]}</p>${verwijs(i,q[3])}${q[4]?verwijs(i,q[4]):''}</div>${g?'<button class="stil" data-doe="kiesweer">Kies opnieuw</button>':''}`}</div>`+(g<0?'':door(j?'Naar de verdieping':'Naar de tweede vraag').replace('</div>',j?'<button class="stil over" data-doe="kortaf">Sla de verdieping over, naar de laatste stap</button></div>':'</div>'))}
+  if(st==='diep')waar='Verdieping',h=`<h2>${v.diep[0]}</h2><p class="diep">${belbaar(les(i)?.diep||v.diep[1])}</p>${hulpBij(i)}<div class="uitleg">${diepHtml(i,true)}</div>${heelstuk(i)}${dieperHtml(i)}${meldHtml(i)}${door('Naar de verbanden')}`;
+  if(st==='band')waar='Verbanden',h=`<h2>Dit stuk staat niet los</h2><p class="diep">Twee andere plekken in de Bijbel die hiermee te maken hebben. Lees wat je wilt.</p>${bandHtml(i,true)}<p class="vs">De versnummers volgen de Statenvertaling. In andere Bijbels kan het een vers schelen.</p>${door('Naar de laatste stap').replace('class="onder','class="onder plak')}`;
+  const slot=st==='denk';kerk(slot);
+  if(slot){waar='Om over na te denken';main.className='vandaag denken';h=`${raam(i,deel)}${les(i)?lesHtml(i):`<h2 class="denk" id="denkvraag">${v.denk}</h2><p class="meta">Denk er even over na, of neem de vraag met je mee. Opschrijven mag, maar hoeft niet.</p>${schrijf(i)}`}${door('Maak het ruitje af')}`}
+  main.innerHTML=slot?h:`<div class="stap">${h}</div>`;main.querySelector('h2')?.setAttribute('aria-level','1');
+  const nr=STAP[st]?.[0]||-1, dicht=/^q/.test(st)&&b[st]<0; // tijdens een vraag staat er een glas zonder tekening: de tekening mag het antwoord niet geven
+  const vorig=dicht?0:licht.i===i?licht.deel:deel;licht={i,deel:dicht?licht.deel??0:deel};
+  const vakjes=`<svg viewBox="0 0 64 64" aria-hidden="true">${[...Array(7).keys()].map(n=>`<rect x="0" y="${64-(n+1)*64/7}" width="64" height="${64/7}" fill="${n<nr-1?['#2f8f6b','#4a63c9','#7fb6e6','#f6bd23'][n%4]:'#1b4c53'}" stroke="#0b1517" stroke-width="2.6"/>`).join('')}</svg>`;
+  let bk=$('.lesbalk');if(!bk){bk=document.createElement('header');bk.className='lesbalk';main.before(bk)}
+  bk.innerHTML=`${b.stap>0?`<button class="terug" data-doe="terug" aria-label="Vorige stap">${pijl}</button>`:''}<button class="mini" data-doe="glas" aria-label="Het ruitje dat je nu leest. Uitleg over het glas">${dicht?vakjes:R.teken(i,vorig)}</button><div><b>${/^q/.test(st)?plaats(i):v.t}</b>${nr<0?'':`<span>Stap ${nr} van 7</span>`}<span>${waar}</span></div><button class="stil" data-doe="stop">Stoppen</button>`;
+  if(vorig!==deel&&!dicht){const m=bk.querySelector('.mini'),v2=document.createElement('div');v2.innerHTML=R.teken(i,deel);const n=v2.querySelectorAll('.sch');m.getBoundingClientRect();
+    m.querySelectorAll('.sch').forEach((e,x)=>e.classList.toggle('aan',n[x].classList.contains('aan')));if(deel>vorig)m.classList.add('op')} // het nieuwe licht zie je aangaan
+  titel();legTerug()};
+
+// ---------- herhalen ----------
+const hint=k=>{const ref=netjes(k.i,k.p);return `<details class="hint" data-id="${k.id}"><summary>Geef me een hint</summary>${k.tip?`<p>${k.tip}</p>`:`<p>Lees ${ref} en probeer het dan nog eens.</p>${opzoek(k.i,ref).length?verstekst(k.i,ref):''}`}</details>`};
+const kaartHtml=(k,open,titel,over)=>`<h2 aria-level="1">${titel}</h2><div class="zelf"><div class="bronruit">${open?`<div class="miniruit" aria-hidden="true">${R.teken(k.i,1)}</div>`:''}<p class="vs">${uitVerhaal(k)?'Dit las je eerder:':'Uit de verdieping bij wat je eerder las:'}<br>${open?`<b>${V[k.i].t}</b>, ${plaats(k.i)}`:`<b>${k.a.includes(plaatsKaal(k.i).split(':')[0])?W(raamVan(k.i)).t:plaats(k.i)}</b>`}</p></div><strong>${k.v}</strong>${open?`<p class="diep"><b>${k.a}</b></p>${verwijs(k.i,k.p)}${metHint===k.id&&teDoen().includes(k.id)?'<p class="vs">Je keek in de hint, dus deze vraag komt wat eerder terug.</p>':''}`:`<p class="vs">Bedenk eerst zelf het antwoord.</p>${hint(k)}`}</div><div class="onder">${open?'<button class="knop vol" data-doe="wist">Wist ik</button><button class="knop vol rand" data-doe="wistniet">'+(hh&&!hh.echt?'Wist ik niet':'Nog niet, morgen weer')+'</button>':'<button class="knop vol" data-doe="open">Laat het antwoord zien</button>'+(over?'<button class="stil over" data-doe="over">Nu niet, naar '+dit(+s.nu)+'</button><p class="vs over">Je vindt ze terug bij Onthouden.</p>':'')}</div>`;
+const maakRonde=()=>{const d=teDoen(),ids=d.length?d.slice(0,PERKEER):Object.keys(s.kaart).sort(()=>Math.random()-.5).slice(0,PERKEER),lijst=ids.map(id=>({id}));
+  const af=Object.keys(s.gedaan).map(Number); // tussendoor een beeldvraag: welk ruitje hoort hierbij?
+  if(af.length>=4){const i=af[Math.floor(Math.random()*af.length)],b=af.filter(x=>x!==i).sort(()=>Math.random()-.5).slice(0,3);lijst.splice(Math.min(1,lijst.length),0,{beeld:i,opties:[i,...b].sort(()=>Math.random()-.5),keus:-1});lijst.length=Math.min(lijst.length,PERKEER)}
+  return {echt:d.length>0,lijst,n:0,open:false}};
+const toonHerhalen=()=>{main.className='';
+  if(!Object.keys(s.kaart).length){ga('onthouden');return}
+  if(!hh)hh=maakRonde();
+  if(hh.n>=hh.lijst.length){main.innerHTML=(goed=>`<div class="stap"><h1>Klaar met herhalen</h1><p class="kern">${goed?`${goed===hh.lijst.length?goed===1?'Je wist het nog.':`Je wist ze alle ${goed}.`:`Je wist er ${goed} van de ${hh.lijst.length}.`} `:''}${hh.echt?goed===hh.lijst.length?'Ze komen later nog eens terug.':'Wat je nog niet wist, komt morgen terug. Zo blijft het vanzelf beter hangen.':'Oefenen verandert niets aan wanneer vragen terugkomen.'}</p><div class="onder"><button class="knop vol" data-doe="hklaar">Klaar</button><button class="stil over" data-doe="hterug">Vorige vraag</button></div></div>`)(hh.lijst.filter(x=>x.uit).length);return}
+  const x=hh.lijst[hh.n], balk=`<div class="rij">${hh.n?`<button class="terug" data-doe="hterug" aria-label="Vorige vraag">${pijl}</button>`:''}<span class="vs">Vraag ${hh.n+1} van ${hh.lijst.length}</span><button class="stil" data-doe="hklaar">Stoppen</button></div>`;
+  if(x.beeld!==undefined){const k=x.keus;main.innerHTML=`<div class="stap">${balk}<h2 aria-level="1">Welk ruitje hoort hierbij?</h2><p class="diep">${V[x.beeld].kern}</p><div class="vier">${x.opties.map((i,n)=>`<button data-beeld="${i}" class="${k===-1?'':i===x.beeld?'goed':i===k?'mis':''}" ${k===-1?'':'aria-disabled="true"'} aria-label="${R.NAAM[i]}${k===-1?'':i===x.beeld?', goed':i===k?', jouw antwoord, niet goed':''}">${R.teken(i,k===-1||i===x.beeld?1:0)}</button>`).join('')}</div>${k===-1?'<button class="stil over" data-beeld="-2">Laat het antwoord zien</button>':''}<p role="status" class="diep">${k===-1?'':`${k===-2?'':`<b>${k===x.beeld?'Klopt.':'Het was een ander.'}</b>`} ${V[x.beeld].t}, ${plaats(x.beeld)}`}</p>${k===-1?'':'<div class="onder"><button class="knop vol" data-doe="hverder">Verder</button></div>'}</div>`;return}
+  main.innerHTML=`<div class="stap">${balk}${kaartHtml(kaart(x.id),hh.open,hh.echt?'Weet je het nog?':'Even oefenen')}</div>`};
+
+// ---------- volgorde ----------
+// de evangeliën vertellen niet alles in dezelfde volgorde: alleen verhalen met een eigen plek in de tijd doen mee
+const vierKeer=(a=Object.keys(s.gedaan).map(Number).reverse())=>{const u=[];for(const i of a)if(V[i].tijd!=null&&u.length<4&&!u.some(x=>V[x].tijd===V[i].tijd))u.push(i);return u};
+const inLijn=a=>{ // de langste reeks die onderling goed staat
+  let best=[];for(let m=1;m<1<<a.length;m++){const r=a.filter((_,i)=>m>>i&1);if(r.length>best.length&&r.every((x,i)=>!i||V[x].tijd>V[r[i-1]].tijd))best=r}return best};
+const toonVolgorde=()=>{main.className='';const af=Object.keys(s.gedaan).map(Number);if(vierKeer().length<4){ga('onthouden');return}
+  if(!vv)vv={k:vierKeer([...af].sort(()=>Math.random()-.5)),tik:[],na:false};
+  const goed=[...vv.k].sort((a,b)=>V[a].tijd-V[b].tijd), lijn=vv.na?inLijn(vv.tik):[], alles=lijn.length===4;
+  main.innerHTML=`<div class="stap"><div class="rij"><span></span><button class="stil" data-doe="vklaar">Stoppen</button></div><h2 aria-level="1">${vv.na?(alles?'Helemaal goed':'Zo loopt de lijn'):'Wat kwam eerst?'}</h2><p class="vs" role="status">${vv.na?(alles?'Je hebt de lijn te pakken. Bij elk stuk lees je waar het in de tijd staat.':`${lijn.length} van de 4 stonden bij jou in de goede lijn. Bij elk stuk lees je waarom het daar staat.`):'Tik ze aan van vroeg naar laat. Nog een keer tikken haalt een keuze weg.'}</p>
+  <div class="volg">${(vv.na?goed:vv.k).map((i,p)=>{const w=vv.tik.indexOf(i);return `<button data-volg="${i}" ${vv.na?'aria-disabled="true"':`aria-pressed="${w>=0}"`} class="${vv.na?(lijn.includes(i)?'goed':'schuif'):''}">${R.teken(i,1)}<span>${V[i].t}${vv.na?`<span class="vs">${plaats(i)}${lijn.includes(i)?'':', hoort hier'}</span><span class="waarom">${V[i].wanneer}</span>`:''}</span><i>${vv.na?p+1:w<0?'':w+1}</i></button>`}).join('')}</div>
+  <div class="onder">${vv.na?'<button class="knop vol" data-doe="vnieuw">Nog een keer</button>':vv.tik.length===4?'<button class="knop vol" data-doe="vkijk">Kijk na</button>':''}</div></div>`};
+
+// ---------- wat knoppen doen ----------
+const naarVers=vs=>{const e=vs&&main.querySelector(`[data-vs="${vs}"]`);if(e)window.scrollTo(0,e.getBoundingClientRect().top+scrollY-120)};
+const zichtbaar=()=>[...main.querySelectorAll('[data-vs]')].find(e=>e.getBoundingClientRect().bottom>130)?.dataset.vs;
+const wissel=k=>{const vs=zichtbaar();s.inst.vert=k;s.inst.gekozen=true;s.inst.op=Date.now();const b=B();
+  const open=[...main.querySelectorAll('[data-vs]')].pop()?.dataset.vs;
+  if(b&&open){const n=lap(s.nu).findIndex(d=>d.some(x=>x[0]+':'+x[1]===open));b.deel=Math.max(1,n+1)}
+  bewaar();toonLes();if(vs&&k!=='eigen'&&vs!==main.querySelector('[data-vs]')?.dataset.vs)naarVers(vs)};
+const DOE={verder, nogeens:()=>toon(),
+  terug:()=>{const b=B();if(!b)return;b.stap--;b.open=false;bewaar();toonLes();kop();if(b.stappen[b.stap]==='lees'&&leesPlek.i===s.nu)window.scrollTo(0,leesPlek.y)},
+  zoekmeer:()=>{const n=zn;zn+=30;toonUitslag();$('#uitslag').querySelectorAll('li button')[n]?.focus({preventScroll:true})},
+  kiesweer:()=>{const b=B();b[b.stappen[b.stap]]=-1;bewaar();toonLes();kop()},
+  kortaf:()=>{const b=B();if(!b)return;b.stap=b.stappen.indexOf('denk');bewaar();toonLes();kop()},
+  hterug:()=>{hh.n--;hh.open=hh.lijst[hh.n].id!==undefined;toonHerhalen();kop()},
+  tochniet:()=>{const x=laatstOver;if(!x)return;laatstOver=null;s.over[x.i]=0;if(x.half){s.half[x.i]=x.half;if(x.nu)s.nu=x.i}bewaar();ga('verhaal-'+(x.i+1))},
+  kopie:()=>bewaarKopie(), terugzetten:()=>$('#kopiebestand').click(), meldwis:()=>{s.meld.forEach(m=>m.weg=1);bewaar();toonInst();richt('h1')},
+  over:()=>{const b=B();if(!b)return;b.open=false;b.stappen=b.stappen.filter((x,n)=>n<b.stap||!x.startsWith('t:'));bewaar();toonLes();kop()}, // telt niet als fout: de kaart zelf verandert niet
+  stop:()=>{netStop=true;ga('vandaag')}, glas:()=>toonGlas(), kies:()=>{s.inst.welkom=true;s.inst.op=Date.now();bewaar();ga('ontdek')},
+  deel:()=>{const n=B().deel++;bewaar();toonLes();const e=$('#deel-'+n);if(e){e.focus({preventScroll:true});const v=e.previousElementSibling,b=v?.matches('.woorden')?v:e;window.scrollTo({top:b.getBoundingClientRect().top+scrollY-110,behavior:rustig()?'auto':'smooth'})}},
+  groter:()=>{const vs=zichtbaar(),n=MATEN.findIndex(m=>m[0]===s.inst.maat);s.inst.maat=MATEN[(n+1)%MATEN.length][0];s.inst.op=Date.now();bewaar();stijl();if(vs!==main.querySelector('[data-vs]')?.dataset.vs)naarVers(vs)},
+  open:()=>{if(B()&&location.hash==='#les'){B().open=true;toonLes()}else{hh.open=true;toonHerhalen()}richt('.zelf')},
+  wist:()=>oordeel(true), wistniet:()=>oordeel(false),
+  hverder:()=>{hh.n++;toonHerhalen();kop()}, hklaar:()=>ga('onthouden'), vklaar:()=>ga('onthouden'),
+  vkijk:()=>{vv.na=true;toonVolgorde();kop()}, vnieuw:()=>{vv=null;toonVolgorde();kop()},
+  wis1:()=>{$('#wis').innerHTML='<p>Alle ruitjes en vragen worden gewist, en ook wat je zelf opschreef. Dat kun je niet terugdraaien.</p><button class="knop vol" data-doe="wisniet">Nee, bewaar alles</button>'+(kanKopie()?'<button class="knop vol rand tussen" data-doe="kopie">Bewaar eerst een kopie</button>':'')+'<button class="stil" data-doe="wis2">Ja, wis mijn voortgang</button>';richt('#wis p')},
+  wisniet:()=>{toonInst();$('#wis button').focus()}, wis2:()=>{const i=s.inst;s={...leeg(),reset:Date.now(),inst:{...i,raam:0,ond:'',welkom:false,uitleg:false,vorig:undefined}};bewaar();ga('vandaag')}};
+const oordeel=w=>{if(location.hash==='#les'){const b=B();const id=b.stappen[b.stap].slice(2);b.was??={};b.was[id]??={...s.kaart[id]};beoordeel(id,w,b.was[id]);verder()}
+  else{const x=hh.lijst[hh.n];x.was??={...s.kaart[x.id]};if(hh.echt)beoordeel(x.id,w,x.was);x.uit=w;hh.n++;hh.open=false;toonHerhalen();kop()}};
+let licht={i:-1,deel:0};
+let laatste=0; // een dubbele tik mag geen stap overslaan
+document.addEventListener('toggle',e=>{if(e.target.matches?.('.alles')&&e.target.isConnected)allesOpen=e.target.open;if(e.target.open&&e.target.matches?.('.hint'))metHint=e.target.dataset.id},true);
+document.addEventListener('click',e=>{const t=e.target.closest('button,i[data-ga]');if(!t||t.getAttribute('aria-disabled')==='true')return;const d=t.dataset;
+  if(d.doe||d.sla||d.antw||d.start||d.beeld||d.raam){const nu=performance.now();if(e.isTrusted&&nu-laatste<400)return;laatste=nu}
+  if(d.naar){wissel(d.naar);$('#vert').focus({preventScroll:true})} else if(d.ga)ga(d.ga); else if(d.sla)slaOver(+d.sla); else if(d.raam){naarRaam(+d.raam);einde=null;bewaar();ga('vandaag')} else if(d.start)begin(+d.start,d.ond); else if(d.vert){s.inst.vert=d.vert;s.inst.gekozen=true;s.inst.op=Date.now();bewaar();toonLes();kop()} else if(d.doe)DOE[d.doe]();
+  else if(d.antw){const b=B(),st=b.stappen[b.stap];b[st]=+d.antw;if(st==='gok')verder();else{bewaar();toonLes();const n=$('#na');n.tabIndex=-1;n.focus({preventScroll:true});n.scrollIntoView({block:'nearest',behavior:rustig()?'auto':'smooth'})}}
+  else if(d.beeld){const x=hh.lijst[hh.n];x.keus=+d.beeld;x.uit=x.keus===x.beeld;toonHerhalen();richt('[role=status]');main.querySelector('.onder').scrollIntoView({block:'nearest',behavior:rustig()?'auto':'smooth'})}
+  else if(d.volg){const i=+d.volg,w=vv.tik.indexOf(i);if(w>=0)vv.tik.splice(w,1);else vv.tik.push(i);toonVolgorde();main.querySelector(`[data-volg="${i}"]`)?.focus({preventScroll:true})}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='vert'){wissel(t.value);$('#vert').focus({preventScroll:true})}
+  else if(t.name==='vert'){s.inst.vert=t.value;s.inst.gekozen=true;s.inst.op=Date.now();for(const k in s.half)s.half[k].deel=1;bewaar()}
+  else if(t.name==='maat'||t.name==='thema'){s.inst[t.name]=t.name==='maat'?+t.value:t.value;s.inst.op=Date.now();bewaar();stijl()}});
+// een vraag kiezen: het schrijfvak komt eronder; wat je al schreef verhuist mee
+document.addEventListener('click',e=>{const k=e.target.closest?.('[data-les]');if(!k)return;const i=location.hash==='#les'?+s.nu:+location.hash.replace('#verhaal-','')-1,n=+k.dataset.les,uit=n===gekozenLes(i);kiesVraag(i,uit?'':les(i).les[n][2]);s.bij=Date.now();lokaal();main.querySelectorAll('[data-les]').forEach(x=>x.setAttribute('aria-pressed',!uit&&x===k));main.querySelector('.schrijf')?.remove();if(!uit)k.insertAdjacentHTML('afterend',schrijf(i,n));else if(woordVan(i))main.querySelector('.lessen').insertAdjacentHTML('afterend',schrijf(i))}); // nog een keer tikken zet de keuze uit, je tekst blijft bewaard
+document.addEventListener('input',e=>{const t=e.target;if(t.id!=='woord')return;s.woord[t.dataset.i]={...s.woord[t.dataset.i],t:t.value,op:Date.now()};s.bij=Date.now();lokaal();const p=$('#woordstaat'),z='Bewaard. Je vindt het terug bij Onthouden.';if(p.textContent!==z)p.textContent=z}); // elke letter staat meteen vast op dit toestel
+document.addEventListener('focusout',e=>{if(e.target.id==='woord')bewaar()});
+document.addEventListener('toggle',e=>{const t=e.target;if(t.classList?.contains('schrijf')&&t.open){const v=t.querySelector('textarea');if(!v.value&&t.contains(document.activeElement))v.focus()}},true);
+addEventListener('hashchange',toon);
+let gezien=dag();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;wegschrijven();if(gezien!==dag()){gezien=dag();einde=null;if(location.hash!=='#les')toon()}});
+addEventListener('online',()=>wegschrijven());
+addEventListener('storage',e=>{if(e.key===SLEUTEL&&e.newValue)try{neem(JSON.parse(e.newValue))}catch{}});
+
+// ---------- starten ----------
+s=lees()||s;
+const koppel=async()=>{try{
+  const uit=()=>new Promise(r=>setTimeout(()=>r(null),10000));
+  const [db,user]=await Promise.all([Promise.race([window.claude?.use?.('db'),uit()]),Promise.race([window.claude?.use?.('user'),uit()])]);
+  const id=db&&user&&await user.id();if(!id)return;
+  doc=db.doc('data/users/'+id+'/voortgang');
+  const w=await haal(),voor=JSON.stringify(s);neem(w);bewaard='account';
+  if(JSON.stringify(s)!==voor){lokaal();if(location.hash!=='#les'&&!hh&&!vv)toon()}
+  if(alleAf()||Object.keys(s.half).length||s.reset)wegschrijven();
+}catch{fout=!!doc;if(doc)opnieuw=setTimeout(wegschrijven,30000)}finally{gekoppeld=true;if(kwijt()&&/^(#vandaag)?$/.test(location.hash))toon()}};
+window.claude?.hot?.snapshot?.(()=>s);
+const start=d=>{if(d)s=samen(s,d);if(location.hash==='#les'&&!B())history.replaceState(null,'','#vandaag');toon();koppel()};
+if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data);
+}
