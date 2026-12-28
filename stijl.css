@@ -371,3 +371,4 @@ main.vandaag>.melding,main.vandaag>.terug{grid-column:1/-1!important}
 .lichtrij b{font-size:calc(1rem*var(--maat3));line-height:1.2}.lichtrij small{display:block;font-size:.9375rem;font-weight:500;color:var(--opkerk2);margin-top:2px}
 @media(prefers-reduced-motion:no-preference){.lichtrij.op .lr{animation:oplicht .9s cubic-bezier(.22,1,.36,1) backwards .5s}.lichtrij.op>span:nth-of-type(3) .lr{animation-delay:1.1s}.lichtrij.op>span:nth-of-type(4) .lr{animation-delay:1.7s}}
 @keyframes oplicht{from{filter:brightness(.35) saturate(.5)}}
+.verwijzing{color:inherit;font-weight:700;text-decoration-thickness:1px;text-underline-offset:4px;padding-block:5px}
