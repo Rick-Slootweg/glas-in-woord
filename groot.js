@@ -4,7 +4,7 @@ const P=[
 {n:'De grote lijn',k:'#f6bd23',w:[['De grote lijn',0]]},
 {n:'Israël',k:'#d23a35',g:['R','R2'],b:['Y','U','W'],w:[['Genesis: begin en Abraham',3],['Genesis: Jakob en Jozef',4],['Exodus',5],['Leviticus, Numeri en Deuteronomium',7],['Jozua en Richteren',8],['Ruth, Jona en Esther',45],['Samuel: Saul en David',10],['Koningen',N.elia],['Kronieken, Ezra en Nehemia',13]]},
 {n:'Liederen en wijsheid',k:'#9a68cf',g:['V','V2'],b:['S','Y','R'],w:[['Psalmen, deel 1',N.boom],['Psalmen, deel 2',N.harp],['Job',N.storm],['Spreuken, Prediker en Hooglied',N.lamp]]},
-{n:'Jezus',k:'#5f86ff',g:['U','U2'],b:['Y','R','W'],w:[['Het leven van Jezus',21],['Mattheüs',27],['Markus 1',31],['Markus 2',39],['Lukas',16],['Johannes',40]]},
+{n:'Jezus',k:'#5f86ff',g:['U','U2'],b:['Y','R','W'],w:[['Het leven van Jezus',21],['Mattheüs',27],['Markus, eerste helft',31],['Markus, tweede helft',39],['Lukas',16],['Johannes',40]]},
 {n:'Profeten',k:'#ea7a2b',g:['O','O2'],b:['U','Y','V'],w:[['Jesaja',N.twijg],['Jeremia en Klaagliederen',N.kruik],['Ezechiël',N.wiel],['Daniël',N.leeuw],['Hosea tot en met Micha',N.balans],['Nahum tot en met Maleachi',N.kandelaar]]},
 {n:'De eerste kerk',k:'#4db56f',g:['G','G2'],b:['Y','R','S'],w:[['Handelingen',19],['Romeinen',N.rol],['1 en 2 Korintiërs',18],['Galaten en Efeze',N.druif],['Filippenzen, Kolossenzen en Filemon',N.cel],['Thessalonicenzen, Timotheüs en Titus',N.bazuin],['Hebreeën',N.anker],['Jakobus, Petrus, Johannes en Judas',N.herder]]},
 {n:'Openbaring',k:'#6fb8e6',w:[['Openbaring',20]]}];

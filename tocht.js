@@ -16,13 +16,13 @@ klaar:{tekst:"Je kent nu het hele verhaal in het kort, en je las verhalen, liede
 ["Genesis: begin en Abraham","Waar alles begint: de schepping, en de belofte aan Abraham."],
 ["Genesis: Jakob en Jozef","Eén familie wordt groot, en komt in Egypte terecht."],
 ["Exodus","Van slavernij naar vrijheid. De rest van de Bijbel kijkt hier vaak op terug."],
-["Markus 1","Het kortste evangelie. Markus houdt de vaart erin."],
-["Markus 2","De weg naar Jeruzalem, het kruis en het lege graf."]],
+["Markus, eerste helft","Het kortste evangelie. Markus houdt de vaart erin."],
+["Markus, tweede helft","De weg naar Jeruzalem, het kruis en het lege graf."]],
 klaar:{tekst:"Je las hoe het begon met de wereld en met het volk Israël. Daarna las je een heel evangelie. Markus verwijst vaak naar de oude verhalen, en nu ken jij ze ook. Denk eerst zelf na, en kijk dan.",lijnen:[
-["Genesis: begin en Abraham","Markus 1","Begin. Zo opent de Bijbel, en zo opent Markus.",["Genesis 1:1","Markus 1:1"],"Welk belangrijk woord staat in de eerste zin van Genesis én van Markus?"],
+["Genesis: begin en Abraham","Markus, eerste helft","Begin. Zo opent de Bijbel, en zo opent Markus.",["Genesis 1:1","Markus 1:1"],"Welk belangrijk woord staat in de eerste zin van Genesis én van Markus?"],
 ["Genesis: Jakob en Jozef","Exodus","Jozef liet beloven dat ze hem mee zouden nemen. Mozes neemt zijn beenderen mee uit Egypte.",["Genesis 50:25","Exodus 13:19"],"Welke belofte aan Jozef komt uit als het volk vertrekt?"],
-["Exodus","Markus 2","De avond met het lam, vlak voor de bevrijding. Jezus geeft het brood en de beker een nieuwe betekenis.",["Exodus 12:14","Markus 14:22-24"],"Welke avond uit Exodus vieren Jezus en Zijn leerlingen bij de laatste maaltijd?"],
-["Exodus","Markus 1","Aan het manna. God gaf het volk brood in de woestijn, en Jezus geeft een menigte brood op een verlaten plek.",["Exodus 16:15","Markus 6:41-42"],"Aan welk verhaal uit Exodus doet het brood voor vijfduizend mensen denken?"]]}},
+["Exodus","Markus, tweede helft","De avond met het lam, vlak voor de bevrijding. Jezus geeft het brood en de beker een nieuwe betekenis.",["Exodus 12:14","Markus 14:22-24"],"Welke avond uit Exodus vieren Jezus en Zijn leerlingen bij de laatste maaltijd?"],
+["Exodus","Markus, eerste helft","Aan het manna. God gaf het volk brood in de woestijn, en Jezus geeft een menigte brood op een verlaten plek.",["Exodus 16:15","Markus 6:41-42"],"Aan welk verhaal uit Exodus doet het brood voor vijfduizend mensen denken?"]]}},
 {t:"Een eigen land",over:"Israël krijgt een land en een koning. Daarna lees je over Jezus, die ook Zoon van David heet, en hoe het nieuws over Hem de wereld in gaat.",w:[
 ["Jozua en Richteren","Het beloofde land in, en hoe het daar steeds weer misgaat. De jaren in de woestijn lees je in deel 7."],
 ["Samuel: Saul en David","De eerste twee koningen van Israël."],
