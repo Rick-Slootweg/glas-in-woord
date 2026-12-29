@@ -1,9 +1,12 @@
 // Een zin of twee vooraf voor wie midden in een verhaal binnenkomt: via een onderwerp, of zonder dat er in dit raam al iets eerder gelezen is.
 // Sleutel = index van het stuk. Begint de tekst met '=', dan komt hij in plaats van de gewone inleiding, anders ervoor.
 window.INLEIDING={
+506:"=Paulus schrijft aan de christenen in Rome. Hij noemde net een lange rij dingen die mensen verkeerd doen. Wie nu denkt: zo ben ik gelukkig niet, krijgt een vinger op de borst.",
+513:"=Paulus schrijft aan de christenen in Rome. Net daarvoor vertelde hij hoe een mens met zichzelf overhoop kan liggen. Nu gaan de ramen open. Dit hoofdstuk is voor veel mensen het mooiste van de hele brief.",
+731:"=Johannes ziet in een visioen hoe de grote stad Babylon in de as ligt. Nu hoort hij hoe er in de hemel op die val gereageerd wordt. Daarna ziet hij twee heel verschillende beelden na elkaar.",
 28:"=Jezus geeft op een berg les aan een grote groep mensen. Dat heet de Bergrede. Nu gaat het over bidden.",
 70:"Een grote vloed heeft de aarde bedekt. Noach overleefde het in een groot schip, de ark, met zijn familie en de dieren.",
-73:"Abram heet later Abraham. God beloofde hem een nieuw land: Kanaän. Hij ging erheen, maar door een hongersnood trok hij een tijd naar Egypte.",
+73:"=Abram heet later Abraham. God beloofde hem een nieuw land: Kanaän. Door een hongersnood woonde hij een tijd in Egypte, maar nu is hij terug. Hij is rijk geworden, en zijn neef Lot ook. Het land is te klein voor al hun dieren.",
 76:"Abram en Sarai heten later Abraham en Sara. God heeft Abram een groot nageslacht beloofd.",
 113:"Paulus vertelt overal over Jezus, en zit daarom gevangen. Hij schrijft een brief aan zijn vrienden in de stad Filippi.",
 114:"Paulus vertelt overal over Jezus, en zit daarom gevangen. Hij schrijft een brief aan zijn vrienden in de stad Filippi.",

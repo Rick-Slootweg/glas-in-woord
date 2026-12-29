@@ -5,12 +5,12 @@ window.TOCHT=[
 ["De grote lijn","Het hele verhaal in het kort. Dan weet je straks steeds waar je bent."],
 ["Het leven van Jezus","Over Hem gaat het Nieuwe Testament. Je leest Zijn leven uit vier evangeliën."],
 ["Ruth, Jona en Esther","Je eerste hele boeken. Ze zijn kort en lezen als een verhaal."],
-["Psalmen, deel 1","Even geen verhaal, maar liederen en gebeden."],
+["Psalmen, eerste helft","Even geen verhaal, maar liederen en gebeden."],
 ["Filippenzen, Kolossenzen en Filemon","Je eerste brieven. Paulus reisde rond om over Jezus te vertellen, en schreef deze in de gevangenis."]],
 klaar:{tekst:"Je kent nu het hele verhaal in het kort, en je las verhalen, liederen en brieven. Ze lijken los van elkaar te staan, maar ze hebben veel met elkaar te maken. Denk eerst zelf na, en kijk dan.",lijnen:[
 ["Ruth, Jona en Esther","Het leven van Jezus","Ruth staat in de stamboom van Jezus.",["Mattheüs 1:5-6","Mattheüs 1:16"],"Wat heeft Ruth met Jezus te maken?"],
 ["Ruth, Jona en Esther","Het leven van Jezus","Jezus vergelijkt Zichzelf met Jona in de vis.",["Mattheüs 12:40"],"Met wie uit deze drie boeken vergelijkt Jezus Zichzelf?"],
-["Psalmen, deel 1","Het leven van Jezus","Uit Psalm 22: Mijn God, Mijn God, waarom hebt U Mij verlaten?",["Psalm 22:2","Mattheüs 27:46"],"Uit welke psalm komen woorden die Jezus aan het kruis roept?"],
+["Psalmen, eerste helft","Het leven van Jezus","Uit Psalm 22: Mijn God, Mijn God, waarom hebt U Mij verlaten?",["Psalm 22:2","Mattheüs 27:46"],"Uit welke psalm komen woorden die Jezus aan het kruis roept?"],
 ["Het leven van Jezus","Filippenzen, Kolossenzen en Filemon","Paulus vat de weg van Jezus samen: van heel hoog naar heel laag, en weer omhoog.",["Filippenzen 2:6-11"],"Hoe vat Paulus de weg van Jezus samen?"]]}},
 {t:"Hoe het begon",over:"Hoe het begon met de wereld en met het volk Israël. En daarna het hele verhaal van Jezus, zoals Markus het vertelt.",w:[
 ["Genesis: begin en Abraham","Waar alles begint: de schepping, en de belofte aan Abraham."],
@@ -26,12 +26,12 @@ klaar:{tekst:"Je las hoe het begon met de wereld en met het volk Israël. Daarna
 {t:"Een eigen land",over:"Israël krijgt een land en een koning. Daarna lees je over Jezus, die ook Zoon van David heet, en hoe het nieuws over Hem de wereld in gaat.",w:[
 ["Jozua en Richteren","Het beloofde land in, en hoe het daar steeds weer misgaat. De jaren in de woestijn lees je in deel 7."],
 ["Samuel: Saul en David","De eerste twee koningen van Israël."],
-["Psalmen, deel 2","De tweede helft van het liedboek, tot het laatste halleluja."],
+["Psalmen, tweede helft","De tweede helft van het liedboek, tot het laatste halleluja."],
 ["Lukas","Lukas vertelt over Jezus. Handelingen is zijn vervolg."],
 ["Handelingen","Van Jeruzalem naar Rome: hoe het nieuws verder gaat."]],
 klaar:{tekst:"Israël kreeg een land en een koning, en je zag hoe vaak het misging. Daarna las je hoe Lukas over Jezus vertelt, en hoe het nieuws verder ging. Er lopen lijnen van het ene boek naar het andere. Denk eerst zelf na, en kijk dan.",lijnen:[
 ["Jozua en Richteren","Samuel: Saul en David","Een koning kan je veel kosten. Bij Jotham wil alleen de doornstruik koning zijn. Samuel zegt dat een koning steeds zal nemen.",["Richteren 9:8-15","1 Samuel 8:11-14"],"Wat willen Jotham en Samuel allebei duidelijk maken over een koning?"],
-["Samuel: Saul en David","Psalmen, deel 2","God tilt arme mensen op uit het stof en geeft ze een plek naast vorsten. De woorden zijn bijna gelijk.",["1 Samuel 2:8","Psalm 113:7-8"],"Wat zingen Hanna en de dichter van Psalm 113 allebei over arme mensen?"],
+["Samuel: Saul en David","Psalmen, tweede helft","God tilt arme mensen op uit het stof en geeft ze een plek naast vorsten. De woorden zijn bijna gelijk.",["1 Samuel 2:8","Psalm 113:7-8"],"Wat zingen Hanna en de dichter van Psalm 113 allebei over arme mensen?"],
 ["Samuel: Saul en David","Lukas","Dat er altijd iemand uit zijn familie koning zal zijn. De engel zegt tegen Maria dat haar Zoon die troon krijgt.",["2 Samuel 7:16","Lukas 1:32-33"],"Welke belofte aan David komt terug als de engel bij Maria is?"],
 ["Lukas","Handelingen","Allebei zijn ze geschreven voor Theofilus. Handelingen begint met een verwijzing naar het eerste boek.",["Lukas 1:3","Handelingen 1:1"],"Waaraan zie je dat Lukas en Handelingen bij elkaar horen?"]]}},
 {t:"Koningen en wijsheid",over:"Het koninkrijk valt in tweeën. Je hoort wijze mensen en de profeet Jesaja. En je leest brieven van Paulus aan jonge kerken.",w:[

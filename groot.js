@@ -3,7 +3,7 @@
 const P=[
 {n:'De grote lijn',k:'#f6bd23',w:[['De grote lijn',0]]},
 {n:'Israël',k:'#d23a35',g:['R','R2'],b:['Y','U','W'],w:[['Genesis: begin en Abraham',3],['Genesis: Jakob en Jozef',4],['Exodus',5],['Leviticus, Numeri en Deuteronomium',7],['Jozua en Richteren',8],['Ruth, Jona en Esther',45],['Samuel: Saul en David',10],['Koningen',N.elia],['Kronieken, Ezra en Nehemia',13]]},
-{n:'Liederen en wijsheid',k:'#9a68cf',g:['V','V2'],b:['S','Y','R'],w:[['Psalmen, deel 1',N.boom],['Psalmen, deel 2',N.harp],['Job',N.storm],['Spreuken, Prediker en Hooglied',N.lamp]]},
+{n:'Liederen en wijsheid',k:'#9a68cf',g:['V','V2'],b:['S','Y','R'],w:[['Psalmen, eerste helft',N.boom],['Psalmen, tweede helft',N.harp],['Job',N.storm],['Spreuken, Prediker en Hooglied',N.lamp]]},
 {n:'Jezus',k:'#5f86ff',g:['U','U2'],b:['Y','R','W'],w:[['Het leven van Jezus',21],['Mattheüs',27],['Markus, eerste helft',31],['Markus, tweede helft',39],['Lukas',16],['Johannes',40]]},
 {n:'Profeten',k:'#ea7a2b',g:['O','O2'],b:['U','Y','V'],w:[['Jesaja',N.twijg],['Jeremia en Klaagliederen',N.kruik],['Ezechiël',N.wiel],['Daniël',N.leeuw],['Hosea tot en met Micha',N.balans],['Nahum tot en met Maleachi',N.kandelaar]]},
 {n:'De eerste kerk',k:'#4db56f',g:['G','G2'],b:['Y','R','S'],w:[['Handelingen',19],['Romeinen',N.rol],['1 en 2 Korintiërs',18],['Galaten en Efeze',N.druif],['Filippenzen, Kolossenzen en Filemon',N.cel],['Thessalonicenzen, Timotheüs en Titus',N.bazuin],['Hebreeën',N.anker],['Jakobus, Petrus, Johannes en Judas',N.herder]]},
@@ -14,7 +14,7 @@ const goud=(x,v,b)=>{x.save();x.lineWidth=b+2.4;x.strokeStyle=LOOD;x.stroke(v);x
 const gel=(p,i)=>telt(P[p].w[i][0]),af=(p,i)=>open(P[p].w[i][0]);
 const som=p=>P[p].w.reduce((a,_,i)=>a+gel(p,i),0);
 const rnd=s=>{const x=Math.sin(s*127.1+311.7)*43758.5453;return x-Math.floor(x)};
-const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),kleur=(k,s,m)=>{let v=rgb(K[k]||k);const d=(rnd(s)-.5)*.34;v=v.map(x=>d>0?x+(255-x)*d*.55:x*(1+d));const n=[9,27,40],t=m===2?0:m===1?.44:.84;return `rgb(${v.map((x,i)=>Math.round(x*(1-t)+n[i]*t))})`};
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),kleur=(k,s,m)=>{let v=rgb(K[k]||k);const d=(rnd(s)-.5)*.34;v=v.map(x=>d>0?x+(255-x)*d*.55:x*(1+d));const n=[9,27,40],t=m===2?0:m===1?.44:.74;return `rgb(${v.map((x,i)=>Math.round(x*(1-t)+n[i]*t))})`};
 const LOOD='#05090b';let zaad=1;
 const cv=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
 const vaag=(b,n)=>{const l=[b];let c=b;for(let i=0;i<n;i++){const d=cv(c.width/2,c.height/2);d.getContext('2d').drawImage(c,0,0,d.width,d.height);c=d;l.push(d)}for(let i=n-1;i>0;i--){const d=cv(l[i].width,l[i].height),x=d.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,d.width,d.height);c=d}return c};
@@ -55,7 +55,7 @@ const roos=(x,cx,cy,R)=>{const g=gel(6,0),f=R/88,klaar=af(6,0)?1:0,pt=(r,a)=>[cx
  for(let i=0;i<12;i++){const a=i*Math.PI/6,m=i+9<g?2:klaar,b=(r,t)=>pt(r,a+t);const blad=veel([b(48,-.10),b(62,-.2),b(74,-.2),b(81,-.1),b(83,0),b(81,.1),b(74,.2),b(62,.2),b(48,.10)]);
   scherf(x,blad,i%2?'R':'V',m,s++,3);scherf(x,cirkel(...pt(69,a),9.6*f),i%2?'Y':'S',m,s++,1.7);for(let e=0;e<6;e++){const u=e*Math.PI/3,c=pt(69,a);scherf(x,cirkel(c[0]+5.4*f*Math.cos(u),c[1]+5.4*f*Math.sin(u),2.3*f),i%2?'R':'W',m,s++,.8)}scherf(x,cirkel(...pt(69,a),2.5*f),i%2?'W':'Y',m,s++,.8);scherf(x,cirkel(...pt(54,a),2.7*f),'W',m,s++,1)}
  for(let i=0;i<8;i++){const a=i*Math.PI/4,m=i+1<g?2:klaar;scherf(x,veel([pt(22,a-.36),pt(38,a-.33),pt(45,a-.17),pt(47,a),pt(45,a+.17),pt(38,a+.33),pt(22,a+.36)]),i%2?'G':'O',m,s++,2.6);scherf(x,veel([pt(26,a-.16),pt(36,a-.17),pt(42,a),pt(36,a+.17),pt(26,a+.16)]),i%2?'Y':'W',m,s++,1.2);scherf(x,cirkel(...pt(34,a),2.8*f),i%2?'R':'U',m,s++,.9)}
- scherf(x,cirkel(cx,cy,25*f),'Y',g?2:klaar,s++,2.4);const v=cirkel(cx,cy,21.5*f);beeld(x,20,v,cx,cy,21.5*f,21.5*f,g?1:0,klaar);x.lineWidth=1.6;x.strokeStyle=LOOD;x.stroke(v);x.restore();return vorm};
+ scherf(x,cirkel(cx,cy,25*f),'Y',vol,s++,2.4);const v=cirkel(cx,cy,21.5*f);beeld(x,20,v,cx,cy,21.5*f,21.5*f,g/21,klaar);x.lineWidth=1.6;x.strokeStyle=LOOD;x.stroke(v);x.restore();return vorm};
 const vier=(x,y,r)=>{const p=new Path2D(),q=r*.5;for(let i=0;i<4;i++){const a=i*Math.PI/2-Math.PI/4;p.arc(x+q*Math.SQRT2*Math.cos(a+Math.PI/4)*.98,y+q*Math.SQRT2*Math.sin(a+Math.PI/4)*.98,q*1.02,a-Math.PI/4*1.02+0,a+Math.PI*3/4*1.0+0)}p.closePath();return p};
 const sier=(x,cx,cy,r,d,ks)=>{const vorm=vier(cx,cy,r),m=j=>(j+1)/12<=d?2:0;let s=cx*7+cy;x.save();x.clip(vorm);for(let i=0;i<12;i++){const a=i*Math.PI/6,q=(R,t)=>[cx+R*Math.cos(t),cy+R*Math.sin(t)];scherf(x,veel([[cx,cy],q(r*1.4,a),q(r*1.4,a+.5236)]),ks[i%ks.length],m(i),s++,1.1)}
  for(let i=0;i<4;i++){const a=i*Math.PI/2;scherf(x,cirkel(cx+r*.66*Math.cos(a),cy+r*.66*Math.sin(a),r*.17),'W',m(i*3),s++,1.2)}scherf(x,cirkel(cx,cy,r*.34),'Y',m(0),s++,1.5);scherf(x,cirkel(cx,cy,r*.16),'R',m(0),s++,1);x.restore();return vorm};
